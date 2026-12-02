@@ -98,7 +98,11 @@ pub fn header(ui: &mut Ui) {
     let p = ui.painter();
     let names = ["Título", "Site", "Preset", "Tamanho", "Progresso", "Status", ""];
     for (i, (r, n)) in cols.iter().zip(names).enumerate() {
-        let (anchor, x) = if i == 3 { (Align2::RIGHT_CENTER, r.right() - PAD) } else { (Align2::LEFT_CENTER, r.left() + if i == 0 { GUTTER } else { PAD }) };
+        let (anchor, x) = if i == 3 {
+            (Align2::RIGHT_CENTER, r.right() - PAD)
+        } else {
+            (Align2::LEFT_CENTER, r.left() + if i == 0 { GUTTER } else { PAD })
+        };
         p.text(pos2(x, r.center().y), anchor, n, FontId::proportional(TEXT_SMALL), TEXT_MUTED);
     }
     p.hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(1.0, BORDER));
@@ -169,7 +173,13 @@ fn row(ui: &mut Ui, j: &Job, selected: bool, now: Instant, actions: &mut Vec<Act
             };
             let bar = Rect::from_min_size(pos2(prog.left(), prog.center().y - 3.0), Vec2::new(prog.width() - 50.0, 6.0));
             widgets::bar(ui, bar, Some(f), color);
-            p.text(pos2(prog.right(), prog.center().y), Align2::RIGHT_CENTER, format!("{}%", (f * 100.0).round() as u32), FontId::proportional(TEXT_BODY), TEXT);
+            p.text(
+                pos2(prog.right(), prog.center().y),
+                Align2::RIGHT_CENTER,
+                format!("{}%", (f * 100.0).round() as u32),
+                FontId::proportional(TEXT_BODY),
+                TEXT,
+            );
         }
         _ => {
             p.text(pos2(prog.left(), prog.center().y), Align2::LEFT_CENTER, "—", FontId::proportional(TEXT_SMALL), TEXT_MUTED);
@@ -201,10 +211,9 @@ fn row(ui: &mut Ui, j: &Job, selected: bool, now: Instant, actions: &mut Vec<Act
 }
 
 fn detail(ui: &mut Ui, j: &Job, show_log: bool, actions: &mut Vec<Action>) {
-    egui::Frame::new()
-        .fill(INSET)
-        .inner_margin(egui::Margin { left: GUTTER as i8, right: GUTTER as i8, top: 8, bottom: 8 })
-        .show(ui, |ui| {
+    egui::Frame::new().fill(INSET).inner_margin(egui::Margin { left: GUTTER as i8, right: GUTTER as i8, top: 8, bottom: 8 }).show(
+        ui,
+        |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 8.0;
             let msg = j.error.as_deref().unwrap_or("");
@@ -216,10 +225,9 @@ fn detail(ui: &mut Ui, j: &Job, show_log: bool, actions: &mut Vec<Action>) {
                             actions.push(Action::UseCookies(j.id));
                         }
                     }
-                    Status::Failed(ErrorKind::Disk)
-                        if widgets::button(ui, "Trocar pasta…").clicked() => {
-                            actions.push(Action::ChangeFolder);
-                        }
+                    Status::Failed(ErrorKind::Disk) if widgets::button(ui, "Trocar pasta…").clicked() => {
+                        actions.push(Action::ChangeFolder);
+                    }
                     _ => {}
                 }
                 if widgets::button(ui, "Tentar de novo").clicked() {
@@ -238,7 +246,8 @@ fn detail(ui: &mut Ui, j: &Job, show_log: bool, actions: &mut Vec<Action>) {
                     }
                 });
             }
-        });
+        },
+    );
     ui.painter().hline(ui.min_rect().x_range(), ui.min_rect().bottom() - 0.5, egui::Stroke::new(1.0, DIVIDER));
 }
 

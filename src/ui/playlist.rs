@@ -83,23 +83,32 @@ impl Dialog {
         match self.state.clone() {
             State::Loading => {
                 let n = self.playlist.entries.len();
-                let c = dialogs::modal(ctx, "playlist", 560.0, "Esse link é uma playlist", "Cancelar", Some(("Baixar", false, false)), |ui| {
-                    ui.horizontal(|ui| {
-                        widgets::spinner(ui);
-                        ui.label(RichText::new("Lendo playlist…").color(PRIMARY));
-                        if n > 0 {
-                            ui.label(RichText::new(format!("{n} vídeos encontrados até agora")).color(TEXT_MUTED));
-                        }
+                let c =
+                    dialogs::modal(ctx, "playlist", 560.0, "Esse link é uma playlist", "Cancelar", Some(("Baixar", false, false)), |ui| {
+                        ui.horizontal(|ui| {
+                            widgets::spinner(ui);
+                            ui.label(RichText::new("Lendo playlist…").color(PRIMARY));
+                            if n > 0 {
+                                ui.label(RichText::new(format!("{n} vídeos encontrados até agora")).color(TEXT_MUTED));
+                            }
+                        });
+                        ui.label(small("Playlists grandes podem levar alguns segundos.").color(TEXT_MUTED));
                     });
-                    ui.label(small("Playlists grandes podem levar alguns segundos.").color(TEXT_MUTED));
-                });
                 (c == Choice::Cancel).then_some(Outcome::Cancel)
             }
             State::Failed(err) => {
-                let c = dialogs::modal(ctx, "playlist", 560.0, "Não foi possível ler a playlist", "Cancelar", Some(("Tentar de novo", true, false)), |ui| {
-                    ui.label("Verifique a conexão e o link, e tente de novo.");
-                    ui.add(egui::Label::new(small(err).color(TEXT_MUTED)).wrap());
-                });
+                let c = dialogs::modal(
+                    ctx,
+                    "playlist",
+                    560.0,
+                    "Não foi possível ler a playlist",
+                    "Cancelar",
+                    Some(("Tentar de novo", true, false)),
+                    |ui| {
+                        ui.label("Verifique a conexão e o link, e tente de novo.");
+                        ui.add(egui::Label::new(small(err).color(TEXT_MUTED)).wrap());
+                    },
+                );
                 match c {
                     Choice::Confirm => Some(Outcome::Retry),
                     Choice::Cancel => Some(Outcome::Cancel),
@@ -171,13 +180,23 @@ impl Dialog {
                     ui.label(small(format!("{n} de {total} selecionados")).color(TEXT_MUTED));
                 });
             });
-            egui::Frame::new().fill(INSET).stroke(egui::Stroke::new(1.0, BORDER)).corner_radius(RADIUS_MD).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
-                egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show_rows(ui, ROW_H, entries.len(), |ui, range| {
-                    for i in range {
-                        row(ui, &entries[i], &mut selected[i]);
-                    }
+            egui::Frame::new()
+                .fill(INSET)
+                .stroke(egui::Stroke::new(1.0, BORDER))
+                .corner_radius(RADIUS_MD)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show_rows(
+                        ui,
+                        ROW_H,
+                        entries.len(),
+                        |ui, range| {
+                            for i in range {
+                                row(ui, &entries[i], &mut selected[i]);
+                            }
+                        },
+                    );
                 });
-            });
         });
         match c {
             Choice::Confirm => Some(self.outcome()),

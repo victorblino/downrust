@@ -13,15 +13,7 @@ pub enum Container {
 }
 
 impl Container {
-    pub const ALL: [Container; 7] = [
-        Self::Mp4,
-        Self::Mkv,
-        Self::Webm,
-        Self::Mp3,
-        Self::M4a,
-        Self::Opus,
-        Self::Flac,
-    ];
+    pub const ALL: [Container; 7] = [Self::Mp4, Self::Mkv, Self::Webm, Self::Mp3, Self::M4a, Self::Opus, Self::Flac];
 
     pub fn is_audio(self) -> bool {
         matches!(self, Self::Mp3 | Self::M4a | Self::Opus | Self::Flac)
@@ -151,10 +143,7 @@ pub fn validate(candidate: &Preset, all: &[Preset], editing: Option<usize>) -> R
     if name.is_empty() {
         return Err(PresetError::EmptyName);
     }
-    let dup = all
-        .iter()
-        .enumerate()
-        .any(|(i, p)| Some(i) != editing && p.name.trim().eq_ignore_ascii_case(name));
+    let dup = all.iter().enumerate().any(|(i, p)| Some(i) != editing && p.name.trim().eq_ignore_ascii_case(name));
     if dup {
         return Err(PresetError::DuplicateName);
     }
@@ -199,9 +188,7 @@ impl std::fmt::Display for TemplateError {
 
 /// Fields the preview knows. yt-dlp supports many more; unknown ones are rejected
 /// so typos surface before a download instead of producing "NA" in file names.
-pub const FIELDS: [&str; 9] = [
-    "title", "uploader", "id", "ext", "height", "upload_date", "playlist_title", "playlist_index", "extractor",
-];
+pub const FIELDS: [&str; 9] = ["title", "uploader", "id", "ext", "height", "upload_date", "playlist_title", "playlist_index", "extractor"];
 
 pub fn sample_meta(container: Container) -> HashMap<&'static str, String> {
     HashMap::from([
@@ -276,10 +263,7 @@ mod tests {
     #[test]
     fn preview_renders_and_rejects() {
         let m = sample_meta(Container::Mp4);
-        assert_eq!(
-            preview("%(uploader)s - %(id)s.%(ext)s", &m).unwrap(),
-            "Kurzgesagt - QqsLTNkzvaY.mp4"
-        );
+        assert_eq!(preview("%(uploader)s - %(id)s.%(ext)s", &m).unwrap(), "Kurzgesagt - QqsLTNkzvaY.mp4");
         assert_eq!(preview("%(title", &m), Err(TemplateError::Unclosed));
         assert_eq!(preview("%(titel)s", &m), Err(TemplateError::Unknown("titel".into())));
         assert_eq!(preview("  ", &m), Err(TemplateError::Empty));

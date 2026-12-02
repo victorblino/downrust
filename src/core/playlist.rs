@@ -125,7 +125,12 @@ mod tests {
     fn parses_probe_output() {
         assert_eq!(
             parse_probe_line("ENTRY|235.0|https://www.youtube.com/watch?v=x|A | B"),
-            Some(ProbeLine::Entry(Entry { title: "A | B".into(), url: "https://www.youtube.com/watch?v=x".into(), duration: Some(235), available: true }))
+            Some(ProbeLine::Entry(Entry {
+                title: "A | B".into(),
+                url: "https://www.youtube.com/watch?v=x".into(),
+                duration: Some(235),
+                available: true
+            }))
         );
         let Some(ProbeLine::Entry(e)) = parse_probe_line("ENTRY|NA|https://www.youtube.com/watch?v=y|[Private video]") else { panic!() };
         assert!(!e.available);

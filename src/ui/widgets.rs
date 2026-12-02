@@ -1,9 +1,7 @@
 //! The pieces from `design/ui.css`, drawn with egui.
 
 use crate::theme::{self, *};
-use eframe::egui::{
-    self, Button, Color32, CornerRadius, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
-};
+use eframe::egui::{self, Button, Color32, CornerRadius, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 
 pub fn small(text: impl Into<String>) -> RichText {
     RichText::new(text).size(TEXT_SMALL)
@@ -27,10 +25,7 @@ pub fn button_small(ui: &mut Ui, text: &str) -> Response {
 pub fn primary(ui: &mut Ui, text: &str, width: f32, enabled: bool) -> Response {
     let (fill, fg) = if enabled { (PRIMARY, ON_PRIMARY) } else { (FILL_1, TEXT_DISABLED) };
     let label = RichText::new(text).family(theme::strong()).color(fg);
-    let resp = ui.add_enabled(
-        enabled,
-        Button::new(label).fill(fill).stroke(Stroke::new(1.0, fill)).min_size(Vec2::new(width, CONTROL_H)),
-    );
+    let resp = ui.add_enabled(enabled, Button::new(label).fill(fill).stroke(Stroke::new(1.0, fill)).min_size(Vec2::new(width, CONTROL_H)));
     if enabled {
         let over = if resp.is_pointer_button_down_on() {
             Some(PRIMARY_PRESSED)
@@ -175,18 +170,15 @@ pub fn text_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32, error
 /// Full-width warning strip at the top of the window.
 pub fn banner(ui: &mut Ui, text: &str, action: &str) -> bool {
     let mut clicked = false;
-    egui::Frame::new()
-        .fill(WARN_BG)
-        .inner_margin(egui::Margin::symmetric(GUTTER as i8, 4))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(text).color(WARN));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    clicked = button_small(ui, action).clicked();
-                });
+    egui::Frame::new().fill(WARN_BG).inner_margin(egui::Margin::symmetric(GUTTER as i8, 4)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(text).color(WARN));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                clicked = button_small(ui, action).clicked();
             });
         });
+    });
     clicked
 }
 

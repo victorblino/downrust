@@ -8,9 +8,5 @@ fn main() -> eframe::Result {
             .with_min_inner_size([860.0, 560.0]),
         ..Default::default()
     };
-    eframe::run_native(
-        "downrust",
-        options,
-        Box::new(|cc| Ok(Box::new(downrust::app::App::new(cc)))),
-    )
+    eframe::run_native("downrust", options, Box::new(|cc| Ok(Box::new(downrust::app::App::new(cc)))))
 }

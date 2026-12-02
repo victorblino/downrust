@@ -32,12 +32,7 @@ pub fn spawn<T: Copy + Send + 'static>(
     tx: Sender<(T, Msg)>,
     wake: impl Fn() + Send + Sync + Clone + 'static,
 ) -> std::io::Result<u32> {
-    let mut child = command(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
+    let mut child = command(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let pid = child.id();
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");

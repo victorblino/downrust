@@ -1,9 +1,6 @@
 //! Design tokens from `design/tokens.css`, mapped onto egui.
 
-use eframe::egui::{
-    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
-    Visuals,
-};
+use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals};
 use std::sync::Arc;
 
 pub const BG: Color32 = Color32::from_rgb(0x12, 0x13, 0x17);
@@ -54,18 +51,10 @@ pub fn strong() -> FontFamily {
 
 pub fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
-    fonts.font_data.insert(
-        "jbm".into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/fonts/JetBrainsMono-Regular.ttf"
-        ))),
-    );
-    fonts.font_data.insert(
-        "jbm-semibold".into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/fonts/JetBrainsMono-SemiBold.ttf"
-        ))),
-    );
+    fonts.font_data.insert("jbm".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))));
+    fonts
+        .font_data
+        .insert("jbm-semibold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-SemiBold.ttf"))));
     // Default fonts stay as fallbacks for glyphs JetBrains Mono lacks.
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
         fonts.families.entry(family).or_default().insert(0, "jbm".into());

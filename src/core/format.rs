@@ -8,11 +8,7 @@ pub fn bytes(n: u64) -> String {
         v /= 1024.0;
         unit += 1;
     }
-    if unit == 0 {
-        format!("{n} B")
-    } else {
-        format!("{} {}", decimal(v, 1), UNITS[unit])
-    }
+    if unit == 0 { format!("{n} B") } else { format!("{} {}", decimal(v, 1), UNITS[unit]) }
 }
 
 pub fn speed(bytes_per_sec: f64) -> String {
@@ -21,11 +17,7 @@ pub fn speed(bytes_per_sec: f64) -> String {
 
 pub fn duration(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
-    if h > 0 {
-        format!("{h}:{m:02}:{s:02}")
-    } else {
-        format!("{m}:{s:02}")
-    }
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
 }
 
 /// `dd/mm/yyyy` for a unix timestamp (UTC).

@@ -43,12 +43,7 @@ pub struct Mirrors {
 
 impl Default for Mirrors {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            twitter: "fxtwitter.com".into(),
-            instagram: "kkinstagram.com".into(),
-            tiktok: "tnktok.com".into(),
-        }
+        Self { enabled: true, twitter: "fxtwitter.com".into(), instagram: "kkinstagram.com".into(), tiktok: "tnktok.com".into() }
     }
 }
 
@@ -89,10 +84,7 @@ impl Settings {
 
     /// Missing or unreadable files fall back to defaults; values are clamped to valid ranges.
     pub fn load(path: &Path) -> Settings {
-        let mut s: Settings = std::fs::read_to_string(path)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
+        let mut s: Settings = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         s.sanitize();
         s
     }

@@ -11,10 +11,7 @@ const FILE_PRINT: &str = "after_move:FILE|%(filepath)s";
 /// The bundled copy in `bin/` next to the executable, if there is one.
 pub fn bundled(name: &str) -> Option<PathBuf> {
     let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|d| d.join("bin").join(file)))
-        .filter(|p| p.is_file())
+    std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("bin").join(file))).filter(|p| p.is_file())
 }
 
 /// Bundled copy first, then the bare name so the OS searches PATH.
@@ -65,10 +62,11 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
     let dest = a.subdir.map_or(a.settings.dest.clone(), |d| a.settings.dest.join(d));
     v.push(dest.display().to_string());
     if a.use_cookies
-        && let Some(b) = a.settings.cookies {
-            v.push("--cookies-from-browser".into());
-            v.push(b.ytdlp_name().into());
-        }
+        && let Some(b) = a.settings.cookies
+    {
+        v.push("--cookies-from-browser".into());
+        v.push(b.ytdlp_name().into());
+    }
     v.extend(a.preset.args());
     if let Some(n) = a.name {
         let last = v.len() - 1;
@@ -81,8 +79,17 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
-    Meta { site: String, size: Option<u64>, title: String },
-    Progress { done: u64, total: Option<u64>, speed: Option<f64>, eta: Option<u64> },
+    Meta {
+        site: String,
+        size: Option<u64>,
+        title: String,
+    },
+    Progress {
+        done: u64,
+        total: Option<u64>,
+        speed: Option<f64>,
+        eta: Option<u64>,
+    },
     Converting,
     AlreadyDownloaded,
     Outdated,
@@ -208,10 +215,7 @@ mod tests {
             parse_line("DR|1048576|NA|10485760|524288.5|18"),
             Some(Event::Progress { done: 1_048_576, total: Some(10_485_760), speed: Some(524_288.5), eta: Some(18) })
         );
-        assert_eq!(
-            parse_line("DR|0|NA|NA|NA|NA"),
-            Some(Event::Progress { done: 0, total: None, speed: None, eta: None })
-        );
+        assert_eq!(parse_line("DR|0|NA|NA|NA|NA"), Some(Event::Progress { done: 0, total: None, speed: None, eta: None }));
         assert_eq!(parse_line("DR|1|2"), None);
     }
 
@@ -231,20 +235,11 @@ mod tests {
     fn other_lines() {
         assert_eq!(parse_line("FILE|C:\\D\\a.mp4"), Some(Event::File("C:\\D\\a.mp4".into())));
         assert_eq!(parse_line("[Merger] Merging formats into \"a.mp4\""), Some(Event::Converting));
-        assert_eq!(
-            parse_line("[download] Destination: D:\\a.f137.mp4"),
-            Some(Event::Destination("D:\\a.f137.mp4".into()))
-        );
-        assert_eq!(
-            parse_line("[download] C:\\D\\a.mp4 has already been downloaded"),
-            Some(Event::AlreadyDownloaded)
-        );
+        assert_eq!(parse_line("[download] Destination: D:\\a.f137.mp4"), Some(Event::Destination("D:\\a.f137.mp4".into())));
+        assert_eq!(parse_line("[download] C:\\D\\a.mp4 has already been downloaded"), Some(Event::AlreadyDownloaded));
         assert!(matches!(parse_line("ERROR: [Instagram] x: login required"), Some(Event::Error(_))));
         assert_eq!(parse_line("[youtube] Extracting URL"), None);
-        assert_eq!(
-            parse_line("WARNING: Your yt-dlp version (2026.08.30.232658) is older than 90 days!"),
-            Some(Event::Outdated)
-        );
+        assert_eq!(parse_line("WARNING: Your yt-dlp version (2026.08.30.232658) is older than 90 days!"), Some(Event::Outdated));
     }
 
     #[test]
@@ -254,10 +249,7 @@ mod tests {
         assert_eq!(classify("ERROR: [Errno 28] No space left on device"), ErrorKind::Disk);
         assert_eq!(classify("ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>"), ErrorKind::Network);
         assert_eq!(classify("ERROR: something odd"), ErrorKind::Other);
-        assert_eq!(
-            classify("ERROR: [generic] 81234567: Unable to download webpage: HTTP Error 404: Not Found"),
-            ErrorKind::NoMedia
-        );
+        assert_eq!(classify("ERROR: [generic] 81234567: Unable to download webpage: HTTP Error 404: Not Found"), ErrorKind::NoMedia);
         assert_eq!(classify("ERROR: [twitter] 1: No video could be found in this tweet"), ErrorKind::NoMedia);
     }
 
@@ -266,13 +258,31 @@ mod tests {
         let mut s = Settings { dest: "D:\\Downloads".into(), ..Default::default() };
         let p = &s.presets[0].clone();
         let mk = |s: &Settings, cookies| {
-            download_args(&DownloadArgs { url: "-not-a-flag", preset: p, settings: s, ffmpeg: None, use_cookies: cookies, force: cookies, subdir: None, name: None })
+            download_args(&DownloadArgs {
+                url: "-not-a-flag",
+                preset: p,
+                settings: s,
+                ffmpeg: None,
+                use_cookies: cookies,
+                force: cookies,
+                subdir: None,
+                name: None,
+            })
         };
         let a = mk(&s, true);
         assert!(!a.contains(&"--ffmpeg-location".to_string()));
         assert!(a.contains(&"--force-overwrites".to_string()));
         assert!(mk(&s, false).contains(&"--no-overwrites".to_string()));
-        let sub = download_args(&DownloadArgs { url: "u", preset: p, settings: &s, ffmpeg: None, use_cookies: false, force: false, subdir: Some("Curso"), name: Some("@a · 1/2") });
+        let sub = download_args(&DownloadArgs {
+            url: "u",
+            preset: p,
+            settings: &s,
+            ffmpeg: None,
+            use_cookies: false,
+            force: false,
+            subdir: Some("Curso"),
+            name: Some("@a · 1/2"),
+        });
         assert_eq!(sub[sub.len() - 3], "@a · 1 2.%(ext)s");
         let i = sub.iter().position(|x| x == "-P").unwrap();
         assert_eq!(PathBuf::from(&sub[i + 1]), PathBuf::from("D:\\Downloads").join("Curso"));

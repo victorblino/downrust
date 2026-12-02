@@ -30,7 +30,13 @@ fn downloads_audio_and_reports_meta_and_file() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(events.iter().any(|e| matches!(e, Event::Meta { title, .. } if title == "Me at the zoo")));
     assert!(events.iter().any(|e| matches!(e, Event::Progress { total: Some(_), .. })), "progress lines must not be silenced");
-    let file = events.iter().find_map(|e| match e { Event::File(p) => Some(p.clone()), _ => None }).unwrap();
+    let file = events
+        .iter()
+        .find_map(|e| match e {
+            Event::File(p) => Some(p.clone()),
+            _ => None,
+        })
+        .unwrap();
     assert!(file.is_file());
     assert_eq!(file.extension().unwrap(), "mp3");
 }

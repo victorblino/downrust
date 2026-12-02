@@ -418,7 +418,10 @@ mod tests {
 
         q.mirror_result(1, Ok(("https://v/1.mp4".into(), Some("@a · 1".into()), "fxtwitter".into())));
         let j = q.get(1).unwrap();
-        assert_eq!((j.status, j.media.as_deref(), j.via.as_deref(), j.display_title()), (Status::Queued, Some("https://v/1.mp4"), Some("fxtwitter"), "@a · 1"));
+        assert_eq!(
+            (j.status, j.media.as_deref(), j.via.as_deref(), j.display_title()),
+            (Status::Queued, Some("https://v/1.mp4"), Some("fxtwitter"), "@a · 1")
+        );
 
         q.mirror_result(3, Err("fxtwitter: HTTP 404".into()));
         let j = q.get(3).unwrap();

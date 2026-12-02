@@ -26,7 +26,11 @@ fn row(ui: &mut Ui, height: f32, mut cell: impl FnMut(usize, &mut Ui)) {
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, w) in COLS.iter().enumerate() {
             let w = if *w == 0.0 { (total - fixed).max(120.0) } else { *w };
-            let layout = if i == COLS.len() - 1 { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+            let layout = if i == COLS.len() - 1 {
+                egui::Layout::right_to_left(egui::Align::Center)
+            } else {
+                egui::Layout::left_to_right(egui::Align::Center)
+            };
             ui.allocate_ui_with_layout(egui::vec2(w, height), layout, |ui| {
                 ui.set_width(w);
                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -164,17 +168,26 @@ impl Editor {
 
                 ui.label(RichText::new(if d.container.is_audio() { "Bitrate" } else { "Qualidade máx." }).color(TEXT_MUTED));
                 let options: &[Option<u32>] = if d.container.is_audio() { &BITRATES } else { &HEIGHTS };
-                egui::ComboBox::from_id_salt("quality").width(160.0).selected_text(quality_label(d.container, d.quality)).show_ui(ui, |ui| {
-                    for q in options {
-                        ui.selectable_value(&mut d.quality, *q, quality_label(d.container, *q));
-                    }
-                });
+                egui::ComboBox::from_id_salt("quality").width(160.0).selected_text(quality_label(d.container, d.quality)).show_ui(
+                    ui,
+                    |ui| {
+                        for q in options {
+                            ui.selectable_value(&mut d.quality, *q, quality_label(d.container, *q));
+                        }
+                    },
+                );
                 ui.label(RichText::new("Legendas").color(TEXT_MUTED));
                 widgets::text_field(ui, &mut d.subtitles, "ex.: pt,en (vazio = nenhuma)", 160.0, false);
                 ui.end_row();
 
                 ui.label(RichText::new("Nome do arquivo").color(TEXT_MUTED));
-                widgets::text_field(ui, &mut d.template, "%(title)s.%(ext)s", 420.0, matches!(check, Err(preset::PresetError::Template(_))));
+                widgets::text_field(
+                    ui,
+                    &mut d.template,
+                    "%(title)s.%(ext)s",
+                    420.0,
+                    matches!(check, Err(preset::PresetError::Template(_))),
+                );
                 ui.end_row();
 
                 ui.label(RichText::new("Prévia").color(TEXT_MUTED));

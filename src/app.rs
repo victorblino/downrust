@@ -3,12 +3,12 @@ use crate::core::runner::{self, Msg};
 use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
-use crate::theme::{self, *};
 use crate::core::{mirror, playlist};
+use crate::theme::{self, *};
 use crate::ui::playlist as playlist_ui;
-use crate::ui::{presets, settings as settings_ui};
 use crate::ui::queue_table::{self, Action};
 use crate::ui::widgets::{self, muted, small};
+use crate::ui::{presets, settings as settings_ui};
 use eframe::egui::{self, RichText, Vec2};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -170,7 +170,8 @@ impl App {
         self.probe_gen += 1;
         self.probe_err = None;
         let ctx = self.ctx.clone();
-        match runner::spawn(self.probe_gen, &self.ytdlp, &playlist::probe_args(&url), self.probe_tx.clone(), move || ctx.request_repaint()) {
+        match runner::spawn(self.probe_gen, &self.ytdlp, &playlist::probe_args(&url), self.probe_tx.clone(), move || ctx.request_repaint())
+        {
             Ok(pid) => self.probe_pid = Some(pid),
             Err(e) => d.finish(false, Some(format!("Não foi possível iniciar o yt-dlp ({e})"))),
         }
@@ -254,7 +255,10 @@ impl App {
                 force: j.force,
                 subdir: j.subdir.as_deref(),
             });
-            let wake = { let ctx = ctx.clone(); move || ctx.request_repaint() };
+            let wake = {
+                let ctx = ctx.clone();
+                move || ctx.request_repaint()
+            };
             match runner::spawn(id, &self.ytdlp, &args, self.tx.clone(), wake) {
                 Ok(pid) => {
                     self.pids.insert(id, pid);
@@ -364,7 +368,10 @@ impl App {
         versions.lock().unwrap().updating = true;
         std::thread::spawn(move || {
             let out = runner::output(&yt, &["-U", "--encoding", "utf-8"]);
-            let text = out.as_ref().map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))).unwrap_or_default();
+            let text = out
+                .as_ref()
+                .map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+                .unwrap_or_default();
             let ok = out.as_ref().is_some_and(|o| o.status.success()) && !text.contains("ERROR");
             let version = runner::output(&yt, &["--version"]).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
             let mut v = versions.lock().unwrap();
@@ -374,7 +381,8 @@ impl App {
                 v.ytdlp = version.or(v.ytdlp.take());
                 v.update_msg = Some(("yt-dlp atualizado.".into(), true));
             } else {
-                let reason = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("não foi possível rodar o yt-dlp").trim().to_string();
+                let reason =
+                    text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("não foi possível rodar o yt-dlp").trim().to_string();
                 v.update_msg = Some((format!("Não foi possível atualizar: {reason}"), false));
             }
             ctx.request_repaint();
@@ -392,13 +400,24 @@ impl App {
         }
         if self.confirm_close {
             let c = self.queue.counts();
-            let title = match c.active { 1 => "Fechar com 1 download em andamento?".to_string(), n => format!("Fechar com {n} downloads em andamento?") };
-            let choice = crate::ui::dialogs::modal(ctx, "close", 480.0, &title, "Continuar baixando", Some(("Fechar e cancelar", true, true)), |ui| {
-                let queued = if c.queued > 0 { format!(" e os {} da fila", c.queued) } else { String::new() };
-                ui.add(egui::Label::new(muted(format!(
+            let title = match c.active {
+                1 => "Fechar com 1 download em andamento?".to_string(),
+                n => format!("Fechar com {n} downloads em andamento?"),
+            };
+            let choice = crate::ui::dialogs::modal(
+                ctx,
+                "close",
+                480.0,
+                &title,
+                "Continuar baixando",
+                Some(("Fechar e cancelar", true, true)),
+                |ui| {
+                    let queued = if c.queued > 0 { format!(" e os {} da fila", c.queued) } else { String::new() };
+                    ui.add(egui::Label::new(muted(format!(
                     "Os downloads em andamento{queued} serão cancelados. Os arquivos parciais ficam na pasta e são retomados quando você baixar o mesmo link de novo."
                 ))).wrap());
-            });
+                },
+            );
             match choice {
                 crate::ui::dialogs::Choice::Confirm => {
                     self.confirm_close = false;
@@ -472,7 +491,12 @@ impl App {
                 submit = true;
             }
             if !resp.has_focus() {
-                let pasted = ui.input(|i| i.events.iter().find_map(|e| match e { egui::Event::Paste(s) => Some(s.clone()), _ => None }));
+                let pasted = ui.input(|i| {
+                    i.events.iter().find_map(|e| match e {
+                        egui::Event::Paste(s) => Some(s.clone()),
+                        _ => None,
+                    })
+                });
                 if let Some(s) = pasted {
                     self.url = s.trim().to_string();
                     self.url_error = None;

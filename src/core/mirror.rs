@@ -122,12 +122,14 @@ pub fn resolve(url: &str, mirrors: &Mirrors) -> Result<Media, String> {
         .build()
         .into();
 
-    if s == Site::Twitter && has_fx_api(&mirror)
-        && let Some(id) = tweet_id(url) {
-            let mut r = agent.get(&format!("https://api.{mirror}/status/{id}")).call().map_err(|e| e.to_string())?;
-            let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
-            return parse_fx_json(&body).ok_or_else(|| format!("{mirror}: nenhum vídeo nesse post"));
-        }
+    if s == Site::Twitter
+        && has_fx_api(&mirror)
+        && let Some(id) = tweet_id(url)
+    {
+        let mut r = agent.get(&format!("https://api.{mirror}/status/{id}")).call().map_err(|e| e.to_string())?;
+        let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
+        return parse_fx_json(&body).ok_or_else(|| format!("{mirror}: nenhum vídeo nesse post"));
+    }
 
     let target = rewrite(url, &mirror).ok_or("Link inválido.")?;
     let mut r = agent.get(&target).call().map_err(|e| format!("{mirror}: {e}"))?;
@@ -157,7 +159,10 @@ mod tests {
         assert_eq!(site("https://x.com/a/status/1"), Some(Site::Twitter));
         assert_eq!(site("https://www.instagram.com/reel/abc/"), Some(Site::Instagram));
         assert_eq!(site("https://youtube.com/watch?v=1"), None);
-        assert_eq!(rewrite("https://www.instagram.com/p/aye83DjauH/?igsh=1", "kkinstagram.com").as_deref(), Some("https://www.kkinstagram.com/p/aye83DjauH/?igsh=1"));
+        assert_eq!(
+            rewrite("https://www.instagram.com/p/aye83DjauH/?igsh=1", "kkinstagram.com").as_deref(),
+            Some("https://www.kkinstagram.com/p/aye83DjauH/?igsh=1")
+        );
         assert_eq!(rewrite("https://x.com/a/status/1", "fixupx.com").as_deref(), Some("https://fixupx.com/a/status/1"));
         assert_eq!(tweet_id("https://x.com/a/status/1585341984679469056?s=20"), Some("1585341984679469056"));
         assert_eq!(tweet_id("https://x.com/a"), None);

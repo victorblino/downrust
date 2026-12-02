@@ -141,10 +141,13 @@ impl Panel {
         let Some(b) = self.pending else { return false };
         let title = format!("Permitir ler cookies do {}?", b.label());
         let choice = dialogs::modal(ctx, "cookie-consent", 460.0, &title, "Agora não", Some(("Permitir", true, false)), |ui| {
-            ui.add(egui::Label::new(format!(
-                "O downrust vai passar os cookies do {} para o yt-dlp, para baixar posts que exigem login (Instagram, X).",
-                b.label()
-            )).wrap());
+            ui.add(
+                egui::Label::new(format!(
+                    "O downrust vai passar os cookies do {} para o yt-dlp, para baixar posts que exigem login (Instagram, X).",
+                    b.label()
+                ))
+                .wrap(),
+            );
             ui.add(egui::Label::new(small(
                 "Eles são lidos só na hora do download e enviados apenas ao site do vídeo. Você pode revogar em Configurações. Quem tiver acesso a esta conta do Windows também poderá baixar como você.",
             ).color(TEXT_MUTED)).wrap());
