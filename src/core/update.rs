@@ -61,10 +61,16 @@ pub fn old_path(exe: &Path) -> PathBuf {
     exe.with_file_name(name)
 }
 
-/// Removes the executable left behind by the last update.
+/// Blocking. Removes the executable left behind by the last update.
 pub fn cleanup() {
-    if let Ok(exe) = std::env::current_exe() {
-        let _ = fs::remove_file(old_path(&exe));
+    let Ok(exe) = std::env::current_exe() else { return };
+    let old = old_path(&exe);
+    // Right after an update the old process may still be closing, and Windows keeps its file locked until it exits.
+    for _ in 0..20 {
+        if !old.exists() || fs::remove_file(&old).is_ok() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
     }
 }
 

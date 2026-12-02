@@ -195,7 +195,7 @@ impl App {
             }
             ctx.request_repaint();
             if !cfg!(debug_assertions) {
-                update::cleanup();
+                std::thread::spawn(update::cleanup);
                 out.lock().unwrap().app_update = update::check();
                 ctx.request_repaint();
             }
