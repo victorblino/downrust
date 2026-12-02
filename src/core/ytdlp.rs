@@ -72,6 +72,8 @@ pub enum Event {
     Converting,
     AlreadyDownloaded,
     Outdated,
+    /// File being written (its `.part` is what to delete on cancel).
+    Destination(PathBuf),
     File(PathBuf),
     Error(String),
 }
@@ -112,6 +114,9 @@ pub fn parse_line(line: &str) -> Option<Event> {
     }
     if line.starts_with("ERROR:") {
         return Some(Event::Error(line.to_string()));
+    }
+    if let Some(p) = line.strip_prefix("[download] Destination: ") {
+        return Some(Event::Destination(PathBuf::from(p)));
     }
     if line.starts_with("WARNING: Your yt-dlp version") && line.contains("older than") {
         return Some(Event::Outdated);
@@ -204,6 +209,10 @@ mod tests {
     fn other_lines() {
         assert_eq!(parse_line("FILE|C:\\D\\a.mp4"), Some(Event::File("C:\\D\\a.mp4".into())));
         assert_eq!(parse_line("[Merger] Merging formats into \"a.mp4\""), Some(Event::Converting));
+        assert_eq!(
+            parse_line("[download] Destination: D:\\a.f137.mp4"),
+            Some(Event::Destination("D:\\a.f137.mp4".into()))
+        );
         assert_eq!(
             parse_line("[download] C:\\D\\a.mp4 has already been downloaded"),
             Some(Event::AlreadyDownloaded)
