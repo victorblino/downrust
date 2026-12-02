@@ -1,34 +1,461 @@
-use crate::theme;
-use eframe::egui::{self, RichText};
+use crate::core::queue::{JobId, Queue, Status};
+use crate::core::runner::{self, Msg};
+use crate::core::settings::Settings;
+use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
+use crate::core::{format, link};
+use crate::theme::{self, *};
+use crate::ui::queue_table::{self, Action};
+use crate::ui::widgets::{self, muted, small};
+use eframe::egui::{self, RichText, Vec2};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const NETWORK_RETRY: Duration = Duration::from_secs(15);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Presets,
+    Settings,
+}
+
+#[derive(Default, Clone)]
+struct Versions {
+    ytdlp: Option<String>,
+    ffmpeg: Option<String>,
+    outdated: bool,
+}
 
 pub struct App {
+    pub(crate) settings: Settings,
+    settings_path: Option<PathBuf>,
+    pub(crate) queue: Queue,
     url: String,
+    url_error: Option<String>,
+    preset: usize,
+    tx: Sender<(JobId, Msg)>,
+    rx: Receiver<(JobId, Msg)>,
+    pids: HashMap<JobId, u32>,
+    ytdlp: PathBuf,
+    ffmpeg: Option<PathBuf>,
+    versions: Arc<Mutex<Versions>>,
+    selected: Option<JobId>,
+    show_log: bool,
+    pub(crate) open: Option<Section>,
+    last_network_retry: Instant,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::apply(&cc.egui_ctx);
-        Self { url: String::new() }
+        let settings_path = Settings::default_path();
+        let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
+        let (tx, rx) = channel();
+        let mut app = Self {
+            preset: settings.default_preset,
+            settings,
+            settings_path,
+            queue: Queue::default(),
+            url: String::new(),
+            url_error: None,
+            tx,
+            rx,
+            pids: HashMap::new(),
+            ytdlp: ytdlp::find_binary("yt-dlp"),
+            ffmpeg: ytdlp::bundled("ffmpeg"),
+            versions: Arc::default(),
+            selected: None,
+            show_log: false,
+            open: None,
+            last_network_retry: Instant::now(),
+        };
+        app.load_versions(cc.egui_ctx.clone());
+        // `downrust <url>...` (or "Open with") queues the links right away.
+        for arg in std::env::args().skip(1) {
+            app.url = arg;
+            app.submit();
+        }
+        app
+    }
+
+    fn load_versions(&self, ctx: egui::Context) {
+        let (yt, ff, out) = (self.ytdlp.clone(), self.ffmpeg.clone().unwrap_or_else(|| "ffmpeg".into()), self.versions.clone());
+        std::thread::spawn(move || {
+            let text = |o: std::process::Output| String::from_utf8_lossy(&o.stdout).trim().to_string();
+            let y = runner::output(&yt, &["--version"]).filter(|o| o.status.success()).map(text);
+            let f = runner::output(&ff, &["-version"]).and_then(|o| ytdlp::parse_ffmpeg_version(&text(o)));
+            let mut v = out.lock().unwrap();
+            v.ytdlp = y;
+            v.ffmpeg = f;
+            ctx.request_repaint();
+        });
+    }
+
+    pub(crate) fn save_settings(&self) {
+        if let Some(p) = &self.settings_path {
+            let _ = self.settings.save(p);
+        }
+    }
+
+    fn submit(&mut self) {
+        match link::normalize(&self.url) {
+            Ok(url) => {
+                let preset = &self.settings.presets[self.preset.min(self.settings.presets.len() - 1)];
+                self.queue.add(&url, preset);
+                self.url.clear();
+                self.url_error = None;
+            }
+            Err(e) => self.url_error = Some(e.into()),
+        }
+    }
+
+    fn start_jobs(&mut self, ctx: &egui::Context) {
+        for id in self.queue.start_next(self.settings.concurrency as usize) {
+            let Some(j) = self.queue.get(id) else { continue };
+            let args = ytdlp::download_args(&DownloadArgs {
+                url: &j.url,
+                preset: &j.preset,
+                settings: &self.settings,
+                ffmpeg: self.ffmpeg.as_deref(),
+                use_cookies: j.use_cookies,
+                force: j.force,
+            });
+            let wake = { let ctx = ctx.clone(); move || ctx.request_repaint() };
+            match runner::spawn(id, &self.ytdlp, &args, self.tx.clone(), wake) {
+                Ok(pid) => {
+                    self.pids.insert(id, pid);
+                }
+                Err(e) => {
+                    self.queue.log_line(id, &format!("ERROR: não foi possível iniciar o yt-dlp ({e})"));
+                    self.queue.finish(id, false);
+                }
+            }
+        }
+    }
+
+    fn poll(&mut self) {
+        while let Ok((id, msg)) = self.rx.try_recv() {
+            match msg {
+                Msg::Line(l) => {
+                    if ytdlp::parse_line(&l) == Some(ytdlp::Event::Outdated) {
+                        self.versions.lock().unwrap().outdated = true;
+                    }
+                    self.queue.log_line(id, &l);
+                }
+                Msg::Exit(ok) => {
+                    self.pids.remove(&id);
+                    self.queue.finish(id, ok);
+                    self.bounce_unsupported(id);
+                }
+            }
+        }
+        if self.last_network_retry.elapsed() >= NETWORK_RETRY {
+            self.last_network_retry = Instant::now();
+            self.queue.requeue_network();
+        }
+    }
+
+    /// A link yt-dlp can't handle at all goes back to the field with an inline error.
+    fn bounce_unsupported(&mut self, id: JobId) {
+        let unsupported = self.queue.get(id).is_some_and(|j| j.status == Status::Failed(ErrorKind::Unsupported) && j.title.is_none());
+        if unsupported && let Some(j) = self.queue.remove(id) {
+            self.url = j.url;
+            self.url_error = Some("Esse link não é suportado pelo yt-dlp. Veja a lista de sites suportados.".into());
+        }
+    }
+
+    fn kill(&mut self, id: JobId) {
+        if let Some(pid) = self.pids.remove(&id) {
+            runner::kill_tree(pid);
+        }
+    }
+
+    fn act(&mut self, a: Action) {
+        match a {
+            Action::Select(id) => {
+                self.selected = (self.selected != Some(id)).then_some(id);
+                self.show_log = false;
+            }
+            Action::Pause(id) => {
+                self.queue.pause(id);
+                self.kill(id);
+            }
+            Action::Requeue(id) => self.queue.requeue(id),
+            Action::Redownload(id) => {
+                if let Some(j) = self.queue.get_mut(id) {
+                    j.force = true;
+                }
+                self.queue.requeue(id);
+            }
+            Action::Cancel(id) => {
+                self.kill(id);
+                if let Some(j) = self.queue.remove(id) {
+                    delete_partials(j.destination.as_deref());
+                }
+            }
+            Action::Remove(id) => {
+                self.queue.remove(id);
+            }
+            Action::OpenFile(id) => {
+                if let Some(f) = self.queue.get(id).and_then(|j| j.file.clone()) {
+                    reveal(&f);
+                }
+            }
+            Action::UseCookies(id) => {
+                if self.settings.cookies.is_some() {
+                    if let Some(j) = self.queue.get_mut(id) {
+                        j.use_cookies = true;
+                    }
+                    self.queue.requeue(id);
+                } else {
+                    self.open = Some(Section::Settings);
+                }
+            }
+            Action::ChangeFolder => self.pick_folder(),
+            Action::ToggleLog(_) => self.show_log = !self.show_log,
+        }
+    }
+
+    fn pick_folder(&mut self) {
+        if let Some(d) = rfd::FileDialog::new().set_directory(&self.settings.dest).pick_folder() {
+            self.settings.dest = d;
+            self.save_settings();
+        }
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui) {
+        let v = self.versions.lock().unwrap().clone();
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.label(
+                    RichText::new(format!("downrust v{}", env!("CARGO_PKG_VERSION")))
+                        .family(theme::strong())
+                        .size(TEXT_HEADING)
+                        .color(PRIMARY),
+                );
+                let yt = v.ytdlp.as_deref().map_or("yt-dlp não encontrado".to_string(), |s| format!("yt-dlp {s}"));
+                let ff = v.ffmpeg.as_deref().map_or("ffmpeg não encontrado".to_string(), |s| format!("ffmpeg {s}"));
+                let (line, color) = if v.outdated {
+                    (format!("{yt} · atualização disponível · {ff}"), WARN)
+                } else if v.ytdlp.is_none() || v.ffmpeg.is_none() {
+                    (format!("{yt} · {ff}"), DANGER)
+                } else {
+                    (format!("{yt} · {ff}"), INFO)
+                };
+                ui.label(small(line).color(color));
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::ghost(ui, "Abrir pasta").clicked() {
+                    open_path(&self.settings.dest);
+                }
+            });
+        });
+    }
+
+    fn url_row(&mut self, ui: &mut egui::Ui) {
+        let presets = &self.settings.presets;
+        self.preset = self.preset.min(presets.len() - 1);
+        let mut submit = false;
+        ui.horizontal(|ui| {
+            let field_w = ui.available_width() - 170.0 - 92.0 - 2.0 * ui.spacing().item_spacing.x;
+            let resp = widgets::text_field(ui, &mut self.url, "Cole a URL do vídeo, playlist ou post…", field_w, self.url_error.is_some());
+            if resp.changed() {
+                self.url_error = None;
+            }
+            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                submit = true;
+            }
+            if !resp.has_focus() {
+                let pasted = ui.input(|i| i.events.iter().find_map(|e| match e { egui::Event::Paste(s) => Some(s.clone()), _ => None }));
+                if let Some(s) = pasted {
+                    self.url = s.trim().to_string();
+                    self.url_error = None;
+                }
+            }
+            egui::ComboBox::from_id_salt("preset")
+                .width(170.0 - 2.0 * ui.spacing().button_padding.x)
+                .selected_text(&presets[self.preset].name)
+                .show_ui(ui, |ui| {
+                    for (i, p) in presets.iter().enumerate() {
+                        ui.selectable_value(&mut self.preset, i, &p.name);
+                    }
+                });
+            if widgets::primary(ui, "Baixar", 92.0, true).clicked() {
+                submit = true;
+            }
+        });
+        if let Some(e) = &self.url_error {
+            widgets::field_error(ui, e);
+        }
+        if submit {
+            self.submit();
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.label(small("Salvar em").color(TEXT_MUTED));
+            ui.label(small(self.settings.dest.display().to_string()));
+            if widgets::button_small(ui, "Trocar…").clicked() {
+                self.pick_folder();
+            }
+        });
+    }
+
+    fn footer(&self, ui: &mut egui::Ui) {
+        let c = self.queue.counts();
+        let (done, total) = self.queue.overall();
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            if self.queue.jobs.is_empty() {
+                ui.label(small("Nada na fila").color(TEXT_MUTED));
+                return;
+            }
+            if c.active > 0 {
+                widgets::spinner(ui);
+            }
+            let mut parts = vec![format!("{} baixando", c.active), format!("{} concluídos", c.done)];
+            for (n, label) in [(c.queued, "na fila"), (c.paused, "pausado"), (c.failed, "erro"), (c.waiting_network, "aguardando rede")] {
+                if n > 0 {
+                    parts.push(format!("{n} {label}"));
+                }
+            }
+            let color = if c.active > 0 { PRIMARY } else { TEXT_MUTED };
+            ui.label(small(parts.join(" · ")).color(color));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let left = total.saturating_sub(done);
+                let s = format!("{} · {} restantes", format::speed(self.queue.speed()), format::bytes(left));
+                ui.label(small(s).color(TEXT_MUTED));
+            });
+        });
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
+        let f = (total > 0).then(|| done as f32 / total as f32).unwrap_or(0.0);
+        let all_done = c.active + c.queued + c.paused + c.waiting_network == 0 && c.done > 0;
+        widgets::bar(ui, rect, Some(f), if all_done { SUCCESS } else { PRIMARY });
+    }
+
+    fn queue_view(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.add_space(GUTTER);
+            ui.label(RichText::new("Fila").family(theme::strong()));
+            ui.label(small(self.queue.jobs.len().to_string()).color(TEXT_MUTED));
+            if self.queue.counts().done > 0 {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_space(GUTTER);
+                    if widgets::ghost(ui, "Limpar concluídos").clicked() {
+                        self.queue.clear_finished();
+                    }
+                });
+            }
+        });
+        if self.queue.jobs.is_empty() {
+            queue_table::header(ui);
+            ui.add_space(72.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new("Nenhum download ainda").family(theme::strong()));
+                ui.label(muted("Cole um link do YouTube, X, Instagram, TikTok ou de outro site suportado pelo yt-dlp."));
+                ui.label(small("Ctrl+V em qualquer lugar da janela cola a URL no campo.").color(TEXT_MUTED));
+            });
+            return;
+        }
+        for a in queue_table::show(ui, &self.queue, self.selected, self.show_log) {
+            self.act(a);
+        }
     }
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        egui::Rgba::from(SURFACE).to_array()
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Frame::new()
-            .fill(theme::SURFACE)
-            .inner_margin(egui::Margin::same(theme::GUTTER as i8))
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new(format!("downrust v{}", env!("CARGO_PKG_VERSION")))
-                        .family(theme::strong())
-                        .size(theme::TEXT_HEADING)
-                        .color(theme::PRIMARY),
-                );
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.url)
-                        .hint_text("Cole a URL do vídeo, playlist ou post…")
-                        .desired_width(f32::INFINITY),
-                );
+        let ctx = ui.ctx().clone();
+        self.poll();
+        self.start_jobs(&ctx);
+        if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {
+            ctx.request_repaint_after(Duration::from_secs(1));
+        }
+
+        let pad = egui::Margin::symmetric(GUTTER as i8, 0);
+        if self.queue.counts().waiting_network > 0 {
+            egui::Panel::top("offline").frame(egui::Frame::new()).show_separator_line(false).show(ui, |ui| {
+                if widgets::banner(ui, "Sem conexão. Os downloads continuam quando a rede voltar.", "Tentar agora") {
+                    self.queue.requeue_network();
+                }
             });
+        }
+        egui::Panel::top("top")
+            .frame(egui::Frame::new().fill(SURFACE).inner_margin(egui::Margin { top: 12, bottom: 8, ..pad }))
+            .show_separator_line(false)
+            .show(ui, |ui| self.header(ui));
+        egui::Panel::top("url")
+            .frame(egui::Frame::new().fill(SURFACE).inner_margin(egui::Margin { top: 8, bottom: 6, ..pad }).stroke(egui::Stroke::NONE))
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                widgets::divider(ui);
+                ui.add_space(8.0);
+                self.url_row(ui);
+            });
+        egui::Panel::bottom("footer")
+            .frame(egui::Frame::new().fill(SURFACE).inner_margin(egui::Margin { top: 8, bottom: 12, ..pad }))
+            .show_separator_line(true)
+            .show(ui, |ui| self.footer(ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| {
+            ui.painter().rect_filled(ui.max_rect(), 0.0, SURFACE);
+            ui.add_space(4.0);
+            self.queue_view(ui);
+        });
+    }
+}
+
+/// Removes what a cancelled download left behind.
+fn delete_partials(destination: Option<&Path>) {
+    let Some(d) = destination else { return };
+    for suffix in [".part", ".ytdl", ""] {
+        let mut p = d.as_os_str().to_owned();
+        p.push(suffix);
+        let _ = std::fs::remove_file(PathBuf::from(p));
+    }
+}
+
+fn open_path(p: &Path) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(p).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(p).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(p).spawn();
+}
+
+fn reveal(file: &Path) {
+    #[cfg(windows)]
+    {
+        let mut arg = std::ffi::OsString::from("/select,");
+        arg.push(file);
+        let _ = std::process::Command::new("explorer").arg(arg).spawn();
+    }
+    #[cfg(not(windows))]
+    if let Some(dir) = file.parent() {
+        open_path(dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delete_partials_removes_leftovers_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("a.f137.mp4");
+        for name in ["a.f137.mp4.part", "a.f137.mp4.ytdl", "other.mp4"] {
+            std::fs::write(dir.path().join(name), b"x").unwrap();
+        }
+        delete_partials(Some(&dest));
+        assert!(!dir.path().join("a.f137.mp4.part").exists());
+        assert!(!dir.path().join("a.f137.mp4.ytdl").exists());
+        assert!(dir.path().join("other.mp4").exists());
     }
 }

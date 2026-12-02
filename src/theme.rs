@@ -178,6 +178,19 @@ mod tests {
         assert_eq!(f.families[&strong()][0], "jbm-semibold");
     }
 
+    /// Every text glyph the UI draws must exist in the font chain (the retry arrow is painted).
+    #[test]
+    fn ui_glyphs_exist() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(fonts());
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+        for g in ["‖", "▸", "▾", "↗", "×", "✓", "…", "·", "—", "–", "ã", "ç", "é"] {
+            let ok = ctx.fonts_mut(|f| f.has_glyphs(&FontId::proportional(TEXT_BODY), g));
+            assert!(ok, "missing glyph {g}");
+        }
+    }
+
     #[test]
     fn visuals_follow_tokens() {
         let v = visuals();

@@ -1,4 +1,4 @@
-//! The download queue as plain state: which job runs next, what an event does to a job.
+﻿//! The download queue as plain state: which job runs next, what an event does to a job.
 
 use super::preset::Preset;
 use super::ytdlp::{self, ErrorKind, Event};
@@ -46,6 +46,8 @@ pub struct Job {
     pub via: Option<String>,
     /// Whether this run may pass browser cookies (set when retrying a login error).
     pub use_cookies: bool,
+    /// Overwrite an existing file ("Baixar de novo").
+    pub force: bool,
     pub log: Vec<String>,
     last_progress: Instant,
 }
@@ -113,6 +115,7 @@ impl Queue {
             destination: None,
             via: None,
             use_cookies: false,
+            force: false,
             log: Vec::new(),
             last_progress: Instant::now(),
         });
@@ -297,7 +300,7 @@ mod tests {
     fn events_drive_status() {
         let mut q = q(1);
         q.start_next(1);
-        q.log_line(1, "META|Youtube|1000|Título");
+        q.log_line(1, "META|Youtube|1000|TÃ­tulo");
         assert_eq!(q.get(1).unwrap().status, Status::Downloading);
         q.log_line(1, "DR|500|1000|NA|100.0|5");
         assert_eq!(q.get(1).unwrap().fraction(), Some(0.5));
@@ -307,7 +310,7 @@ mod tests {
         q.finish(1, true);
         let j = q.get(1).unwrap();
         assert_eq!(j.status, Status::Done);
-        assert_eq!(j.display_title(), "Título");
+        assert_eq!(j.display_title(), "TÃ­tulo");
         assert_eq!(j.log.len(), 4);
     }
 

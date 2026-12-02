@@ -29,14 +29,18 @@ pub struct DownloadArgs<'a> {
     /// Only the bundled ffmpeg is passed; yt-dlp finds one on PATH by itself.
     pub ffmpeg: Option<&'a Path>,
     pub use_cookies: bool,
+    pub force: bool,
 }
 
 pub fn download_args(a: &DownloadArgs) -> Vec<String> {
     let mut v: Vec<String> = [
         "--newline",
         "--no-colors",
+        // --print implies --quiet, which would hide progress and the lines parse_line reads.
+        "--no-quiet",
+        "--progress",
         "--no-playlist",
-        "--no-overwrites",
+        if a.force { "--force-overwrites" } else { "--no-overwrites" },
         "--no-simulate",
         "--progress-template",
         PROGRESS_TEMPLATE,
@@ -137,6 +141,7 @@ pub enum ErrorKind {
     Network,
     Disk,
     Unsupported,
+    NoMedia,
     Other,
 }
 
@@ -147,6 +152,8 @@ pub fn classify(msg: &str) -> ErrorKind {
         ErrorKind::Disk
     } else if has(&["unsupported url", "no suitable extractor"]) {
         ErrorKind::Unsupported
+    } else if has(&["http error 404", "http error 410", "no video could be found", "no media found", "there's no video"]) {
+        ErrorKind::NoMedia
     } else if has(&["logged-out", "login", "log in", "sign in", "cookies", "private", "authentication", "age-restricted"]) {
         ErrorKind::Login
     } else if has(&["getaddrinfo", "timed out", "connection", "network is unreachable", "unable to download webpage", "http error 5"]) {
@@ -163,6 +170,7 @@ pub fn reason(kind: ErrorKind) -> &'static str {
         ErrorKind::Network => "Falha de rede",
         ErrorKind::Disk => "Sem espaço",
         ErrorKind::Unsupported => "Site não suportado",
+        ErrorKind::NoMedia => "Nada para baixar nesse link",
         ErrorKind::Other => "Falhou",
     }
 }
@@ -232,6 +240,11 @@ mod tests {
         assert_eq!(classify("ERROR: [Errno 28] No space left on device"), ErrorKind::Disk);
         assert_eq!(classify("ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>"), ErrorKind::Network);
         assert_eq!(classify("ERROR: something odd"), ErrorKind::Other);
+        assert_eq!(
+            classify("ERROR: [generic] 81234567: Unable to download webpage: HTTP Error 404: Not Found"),
+            ErrorKind::NoMedia
+        );
+        assert_eq!(classify("ERROR: [twitter] 1: No video could be found in this tweet"), ErrorKind::NoMedia);
     }
 
     #[test]
@@ -239,10 +252,12 @@ mod tests {
         let mut s = Settings { dest: "D:\\Downloads".into(), ..Default::default() };
         let p = &s.presets[0].clone();
         let mk = |s: &Settings, cookies| {
-            download_args(&DownloadArgs { url: "-not-a-flag", preset: p, settings: s, ffmpeg: None, use_cookies: cookies })
+            download_args(&DownloadArgs { url: "-not-a-flag", preset: p, settings: s, ffmpeg: None, use_cookies: cookies, force: cookies })
         };
         let a = mk(&s, true);
         assert!(!a.contains(&"--ffmpeg-location".to_string()));
+        assert!(a.contains(&"--force-overwrites".to_string()));
+        assert!(mk(&s, false).contains(&"--no-overwrites".to_string()));
         assert_eq!(&a[a.len() - 2..], ["--", "-not-a-flag"]);
         assert!(!a.contains(&"--cookies-from-browser".to_string()));
         s.cookies = Some(Browser::Firefox);
