@@ -107,7 +107,7 @@ jobs:
             find tmp -maxdepth 2 -name LICENSE.txt -exec cp {} "$PKG/bin/FFMPEG-LICENSE.txt" \;
           fi
           ls -la "$PKG" "$PKG/bin"
-          if [ "$RUNNER_OS" = Windows ]; then 7z a "$PKG.zip" "$PKG" >/dev/null; else tar -cJf "$PKG.tar.xz" "$PKG"; fi
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$PKG.zip" "$PKG" >/dev/null; else XZ_OPT="-9 -T0" tar -cJf "$PKG.tar.xz" "$PKG"; fi
       - uses: actions/upload-artifact@v7
         with:
           name: pkg-${{ matrix.name }}
