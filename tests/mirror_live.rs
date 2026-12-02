@@ -36,7 +36,7 @@ fn ytdlp_downloads_the_direct_mirror_link_under_our_name() {
     let media = mirror::resolve("https://www.tiktok.com/@scout2015/video/6718335390845095173", &Mirrors::default()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let settings = Settings { dest: dir.path().into(), ..Default::default() };
-    let preset = Preset::defaults().remove(0);
+    let preset = Preset::default();
     let args = ytdlp::download_args(&DownloadArgs {
         url: &media.url,
         preset: &preset,

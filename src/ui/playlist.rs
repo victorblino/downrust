@@ -4,6 +4,7 @@ use super::dialogs::{self, Choice};
 use super::widgets::{self, small};
 use crate::core::format;
 use crate::core::playlist::{self, Playlist};
+use crate::core::preset::Preset;
 use crate::theme::*;
 use eframe::egui::{self, RichText, Ui};
 
@@ -23,7 +24,7 @@ pub enum Mode {
 
 pub struct Dialog {
     pub url: String,
-    pub preset: usize,
+    pub preset: Preset,
     pub playlist: Playlist,
     pub state: State,
     mode: Mode,
@@ -40,7 +41,7 @@ pub enum Outcome {
 }
 
 impl Dialog {
-    pub fn new(url: String, preset: usize) -> Self {
+    pub fn new(url: String, preset: Preset) -> Self {
         Self { url, preset, playlist: Playlist::default(), state: State::Loading, mode: Mode::All, picking: false, selected: Vec::new() }
     }
 
@@ -150,7 +151,7 @@ impl Dialog {
                 ui.radio_value(mode, Mode::Current, format!("Só este vídeo · {v}"));
             }
             let place = if *mode == Mode::Current { dest.to_string() } else { format!("{dest}\\{folder}") };
-            ui.label(small(format!("Preset: {preset_name} · Salvar em {place}")).color(TEXT_MUTED));
+            ui.label(small(format!("Formato: {preset_name} · Salvar em {place}")).color(TEXT_MUTED));
         });
         match c {
             Choice::Confirm if self.mode == Mode::Pick => {
@@ -237,7 +238,7 @@ mod tests {
     use crate::core::playlist::{Entry, ProbeLine};
 
     fn dialog() -> Dialog {
-        let mut d = Dialog::new("https://youtube.com/watch?v=cur&list=PL".into(), 0);
+        let mut d = Dialog::new("https://youtube.com/watch?v=cur&list=PL".into(), Preset::default());
         for (i, ok) in [true, false, true].iter().enumerate() {
             d.push(ProbeLine::Entry(Entry { title: format!("v{i}"), url: format!("u{i}"), duration: Some(10), available: *ok }));
         }
@@ -266,10 +267,10 @@ mod tests {
 
     #[test]
     fn empty_or_failed_probe_fails() {
-        let mut d = Dialog::new("u".into(), 0);
+        let mut d = Dialog::new("u".into(), Preset::default());
         d.finish(true, None);
         assert!(matches!(d.state, State::Failed(_)));
-        let mut d = Dialog::new("u".into(), 0);
+        let mut d = Dialog::new("u".into(), Preset::default());
         d.finish(false, Some("ERROR: HTTP Error 503".into()));
         assert_eq!(d.state, State::Failed("ERROR: HTTP Error 503".into()));
     }

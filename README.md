@@ -8,8 +8,9 @@ Paste a link from YouTube, X/Twitter, Instagram, TikTok, Reddit, Twitch, SoundCl
 
 ## Features
 
-- Paste → preset → download, with a live queue (progress, speed, ETA, status per item)
-- Editable presets: container, max quality, audio-only, subtitles, filename template with live preview
+- Paste → pick format and quality → download, with a live queue (progress, speed, ETA, status per item)
+- 10 formats (MP4, MKV, WEBM, MOV, MP3, M4A, OPUS, FLAC, WAV, OGG), 144p–4320p or 64–320 kbps, favourite combinations pinned on top
+- Settings in one modal: basic (folder, concurrency, defaults, favourites) and advanced (codec, max FPS, loudness normalisation, filename template with live preview, embedded cover/metadata/chapters, subtitles, SponsorBlock, rate limit, proxy)
 - Playlists ask before queueing: download all, pick items, or just the current video
 - Concurrent downloads with a configurable limit
 - Optional browser cookies for login-walled posts (off by default, asks permission first)

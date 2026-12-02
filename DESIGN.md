@@ -60,7 +60,9 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 - 2026-12-02 — Filename preview sample is "Soundgarden - Black Hole Sun" — user's pick.
 - 2026-12-02 — New system pieces: dropdown menu (.menu: groups, ✓ current, ☆/★ per row) and tabs as ghost buttons — design/ui.css.
 
+- 2026-12-02 — Variant A picked by the user: favourite combinations (format + quality) at the top of the Formato list, star next to the boxes toggles the current one. The quality list has no stars.
+- 2026-12-02 — Icons come from Phosphor (MIT), embedded as a subset font (scripts/icons.py, ~4 KB) instead of painted shapes or Unicode glyphs — user asked for an icon library. egui-phosphor only supports egui ≤0.36, so the font is vendored.
+- 2026-12-02 — Avançado ships without "Preferir HDR", "Áudio do vídeo/idioma" and "Notificação do Windows" from the boards: no reliable yt-dlp switch for the first two, and the third needs a notification dependency. "Ao terminar" opens the folder instead.
+
 ## Open questions
 - UI language: pt-BR only, or also English? (assumed pt-BR)
-- v2 favourites: variant A (combinations) or B (per box)? Boards 15–18.
-- Star and gear glyphs (★ ☆ ⚙) must exist in the bundled fonts, or be painted like the retry arrow.

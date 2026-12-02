@@ -49,16 +49,27 @@ pub fn strong() -> FontFamily {
     FontFamily::Name("strong".into())
 }
 
+/// Filled Phosphor icons (same codepoints as the outline ones in the main chain).
+pub fn icons_fill() -> FontFamily {
+    FontFamily::Name("icons-fill".into())
+}
+
 pub fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert("jbm".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))));
     fonts
         .font_data
         .insert("jbm-semibold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/JetBrainsMono-SemiBold.ttf"))));
-    // Default fonts stay as fallbacks for glyphs JetBrains Mono lacks.
+    fonts.font_data.insert("phosphor".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Phosphor.ttf"))));
+    fonts.font_data.insert("phosphor-fill".into(), Arc::new(FontData::from_static(include_bytes!("../assets/fonts/Phosphor-Fill.ttf"))));
+    // Phosphor icons live in the private-use area, so they can sit right after JetBrains Mono;
+    // the default fonts stay as fallbacks for other glyphs it lacks.
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        fonts.families.entry(family).or_default().insert(0, "jbm".into());
+        let chain = fonts.families.entry(family).or_default();
+        chain.insert(0, "phosphor".into());
+        chain.insert(0, "jbm".into());
     }
+    fonts.families.insert(icons_fill(), vec!["phosphor-fill".into()]);
     let mut strong_chain = vec!["jbm-semibold".to_string()];
     strong_chain.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
     fonts.families.insert(strong(), strong_chain);
@@ -167,7 +178,7 @@ mod tests {
         assert_eq!(f.families[&strong()][0], "jbm-semibold");
     }
 
-    /// Every text glyph the UI draws must exist in the font chain (the retry arrow is painted).
+    /// Every text glyph and icon the UI draws must exist in the font chain.
     #[test]
     fn ui_glyphs_exist() {
         let ctx = egui::Context::default();
@@ -178,6 +189,14 @@ mod tests {
             let ok = ctx.fonts_mut(|f| f.has_glyphs(&FontId::proportional(TEXT_BODY), g));
             assert!(ok, "missing glyph {g}");
         }
+        for g in crate::ui::icons::ALL {
+            assert!(
+                ctx.fonts_mut(|f| f.has_glyphs(&FontId::proportional(TEXT_BODY), g)),
+                "missing icon {:x}",
+                g.chars().next().unwrap() as u32
+            );
+        }
+        assert!(ctx.fonts_mut(|f| f.has_glyphs(&FontId::new(TEXT_BODY, icons_fill()), crate::ui::icons::STAR)));
     }
 
     #[test]

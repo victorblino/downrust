@@ -1,5 +1,6 @@
 //! The download queue table: one 28px line per job, failures expand under their row.
 
+use super::icons;
 use super::widgets::{self, small};
 use crate::core::format;
 use crate::core::queue::{Job, JobId, Queue, Status};
@@ -77,17 +78,17 @@ pub fn status_view(j: &Job, now: Instant) -> StatusView {
 fn row_actions(j: &Job) -> Vec<(&'static str, &'static str, Action)> {
     let id = j.id;
     let lead = match j.status {
-        Status::Reading | Status::Downloading => Some(("‖", "Pausar", Action::Pause(id))),
-        Status::Paused => Some(("▸", "Retomar", Action::Requeue(id))),
-        Status::Failed(_) | Status::WaitingNetwork => Some((widgets::RETRY, "Tentar de novo", Action::Requeue(id))),
-        Status::AlreadyHad => Some((widgets::RETRY, "Baixar de novo", Action::Redownload(id))),
-        Status::Done => Some(("↗", "Mostrar na pasta", Action::OpenFile(id))),
+        Status::Reading | Status::Downloading => Some((icons::PAUSE, "Pausar", Action::Pause(id))),
+        Status::Paused => Some((icons::PLAY, "Retomar", Action::Requeue(id))),
+        Status::Failed(_) | Status::WaitingNetwork => Some((icons::RETRY, "Tentar de novo", Action::Requeue(id))),
+        Status::AlreadyHad => Some((icons::RETRY, "Baixar de novo", Action::Redownload(id))),
+        Status::Done => Some((icons::OPEN, "Mostrar na pasta", Action::OpenFile(id))),
         Status::Queued | Status::Converting | Status::TryingMirror(_) => None,
     };
     let tail = if j.status.is_running() || j.status == Status::Paused {
-        ("×", "Cancelar e apagar o arquivo parcial", Action::Cancel(id))
+        (icons::CLOSE, "Cancelar e apagar o arquivo parcial", Action::Cancel(id))
     } else {
-        ("×", "Tirar da lista", Action::Remove(id))
+        (icons::CLOSE, "Tirar da lista", Action::Remove(id))
     };
     lead.into_iter().chain(std::iter::once(tail)).collect()
 }
@@ -96,7 +97,7 @@ pub fn header(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover());
     let cols = columns(rect);
     let p = ui.painter();
-    let names = ["Título", "Site", "Preset", "Tamanho", "Progresso", "Status", ""];
+    let names = ["Título", "Site", "Formato", "Tamanho", "Progresso", "Status", ""];
     for (i, (r, n)) in cols.iter().zip(names).enumerate() {
         let (anchor, x) = if i == 3 {
             (Align2::RIGHT_CENTER, r.right() - PAD)
@@ -154,7 +155,7 @@ fn row(ui: &mut Ui, j: &Job, selected: bool, now: Instant, actions: &mut Vec<Act
         resp.clone().on_hover_text(j.display_title());
     }
     text_in(ui, c[1], RichText::new(j.site.as_deref().unwrap_or("—")).color(TEXT_MUTED), false);
-    text_in(ui, c[2], RichText::new(&j.preset.name).color(TEXT_MUTED), false);
+    text_in(ui, c[2], RichText::new(j.preset.name()).color(TEXT_MUTED), false);
     let size = j.total.or(j.size).map(format::bytes).unwrap_or_else(|| "—".into());
     text_in(ui, c[3], RichText::new(size).color(TEXT_MUTED), true);
 
@@ -258,7 +259,7 @@ mod tests {
 
     fn job(lines: &[&str], ok: Option<bool>) -> Job {
         let mut q = Queue::default();
-        q.add("https://x.com/a/status/1", &Preset::defaults()[0]);
+        q.add("https://x.com/a/status/1", &Preset::default());
         q.start_next(1);
         for l in lines {
             q.log_line(1, l);
@@ -292,9 +293,9 @@ mod tests {
     #[test]
     fn actions_match_state() {
         let glyphs = |j: &Job| row_actions(j).iter().map(|a| a.0).collect::<Vec<_>>();
-        assert_eq!(glyphs(&job(&["DR|1|2|NA|NA|NA"], None)), ["‖", "×"]);
-        assert_eq!(glyphs(&job(&[], Some(true))), ["↗", "×"]);
-        assert_eq!(glyphs(&job(&["ERROR: x"], Some(false))), [widgets::RETRY, "×"]);
+        assert_eq!(glyphs(&job(&["DR|1|2|NA|NA|NA"], None)), [icons::PAUSE, icons::CLOSE]);
+        assert_eq!(glyphs(&job(&[], Some(true))), [icons::OPEN, icons::CLOSE]);
+        assert_eq!(glyphs(&job(&["ERROR: x"], Some(false))), [icons::RETRY, icons::CLOSE]);
         let running = row_actions(&job(&[], None));
         assert_eq!(running.last().unwrap().2, Action::Cancel(1));
         let done = row_actions(&job(&[], Some(true)));

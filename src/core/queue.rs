@@ -119,7 +119,7 @@ impl Queue {
         self.jobs.push(Job {
             id: self.next_id,
             url: url.trim().to_string(),
-            preset: preset.clone(),
+            preset: *preset,
             title: None,
             site: None,
             size: None,
@@ -344,7 +344,7 @@ mod tests {
 
     fn q(n: usize) -> Queue {
         let mut q = Queue::default();
-        let p = Preset::defaults().remove(0);
+        let p = Preset::default();
         for i in 0..n {
             q.add(&format!(" https://youtu.be/{i} "), &p);
         }
@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn mirror_rescue_flow() {
         let mut q = Queue::default();
-        let p = Preset::defaults().remove(0);
+        let p = Preset::default();
         q.add("https://x.com/a/status/1", &p);
         q.add("https://youtube.com/watch?v=1", &p);
         q.add("https://x.com/a/status/2", &p);

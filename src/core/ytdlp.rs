@@ -1,7 +1,7 @@
 //! Talking to yt-dlp: where the binaries are, which arguments to pass, how to read its output.
 
 use super::preset::Preset;
-use super::settings::Settings;
+use super::settings::{OnExists, Settings};
 use std::path::{Path, PathBuf};
 
 pub const PROGRESS_TEMPLATE: &str = "download:DR|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s";
@@ -43,7 +43,7 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
         "--no-quiet",
         "--progress",
         "--no-playlist",
-        if a.force { "--force-overwrites" } else { "--no-overwrites" },
+        if a.force || a.settings.on_exists == OnExists::Redownload { "--force-overwrites" } else { "--no-overwrites" },
         "--no-simulate",
         "--progress-template",
         PROGRESS_TEMPLATE,
@@ -67,7 +67,9 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
         v.push("--cookies-from-browser".into());
         v.push(b.ytdlp_name().into());
     }
-    v.extend(a.preset.args());
+    let adv = &a.settings.advanced;
+    v.extend(a.preset.args(adv.codec, adv.max_fps));
+    v.extend(adv.args(a.preset.container));
     if let Some(n) = a.name {
         let last = v.len() - 1;
         v[last] = format!("{}.%(ext)s", super::playlist::folder_name(n));
@@ -256,7 +258,7 @@ mod tests {
     #[test]
     fn args_put_url_last_after_separator_and_cookies_only_when_allowed() {
         let mut s = Settings { dest: "D:\\Downloads".into(), ..Default::default() };
-        let p = &s.presets[0].clone();
+        let p = &s.choice.clone();
         let mk = |s: &Settings, cookies| {
             download_args(&DownloadArgs {
                 url: "-not-a-flag",
@@ -291,6 +293,8 @@ mod tests {
         s.cookies = Some(Browser::Firefox);
         assert!(mk(&s, true).windows(2).any(|w| w == ["--cookies-from-browser", "firefox"]));
         assert!(!mk(&s, false).contains(&"--cookies-from-browser".to_string()));
+        s.on_exists = OnExists::Redownload;
+        assert!(mk(&s, false).contains(&"--force-overwrites".to_string()));
     }
 
     #[test]

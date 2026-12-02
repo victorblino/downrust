@@ -1,3 +1,4 @@
+use crate::core::preset::{self, Container, Preset};
 use crate::core::queue::{JobId, Queue, Status};
 use crate::core::runner::{self, Msg};
 use crate::core::settings::Settings;
@@ -5,10 +6,11 @@ use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::core::{mirror, playlist};
 use crate::theme::{self, *};
+use crate::ui::icons;
 use crate::ui::playlist as playlist_ui;
 use crate::ui::queue_table::{self, Action};
+use crate::ui::settings::{self as settings_ui, Tab};
 use crate::ui::widgets::{self, muted, small};
-use crate::ui::{presets, settings as settings_ui};
 use eframe::egui::{self, RichText, Vec2};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -17,12 +19,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const NETWORK_RETRY: Duration = Duration::from_secs(15);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Section {
-    Presets,
-    Settings,
-}
 
 #[derive(Default, Clone)]
 struct Versions {
@@ -41,7 +37,7 @@ pub struct App {
     pub(crate) queue: Queue,
     url: String,
     url_error: Option<String>,
-    preset: usize,
+    choice: Preset,
     tx: Sender<(JobId, Msg)>,
     rx: Receiver<(JobId, Msg)>,
     pids: HashMap<JobId, u32>,
@@ -50,9 +46,7 @@ pub struct App {
     versions: Arc<Mutex<Versions>>,
     selected: Option<JobId>,
     show_log: bool,
-    pub(crate) open: Option<Section>,
-    presets_ui: presets::Editor,
-    settings_ui: settings_ui::Panel,
+    settings_ui: settings_ui::Modal,
     playlist: Option<playlist_ui::Dialog>,
     probe_tx: Sender<(u64, Msg)>,
     probe_rx: Receiver<(u64, Msg)>,
@@ -66,6 +60,9 @@ pub struct App {
     last_network_retry: Instant,
     confirm_close: bool,
     allow_close: bool,
+    was_busy: bool,
+    /// Debug builds: dropdown to open on the first frame (`DOWNRUST_OPEN=fmt|quality`), for screenshots.
+    debug_popup: Option<String>,
 }
 
 impl App {
@@ -77,7 +74,7 @@ impl App {
         let (probe_tx, probe_rx) = channel();
         let (mirror_tx, mirror_rx) = channel();
         let mut app = Self {
-            preset: settings.default_preset,
+            choice: settings.choice,
             settings,
             settings_path,
             queue: Queue::default(),
@@ -91,9 +88,7 @@ impl App {
             versions: Arc::default(),
             selected: None,
             show_log: false,
-            open: debug_open_section(),
-            presets_ui: presets::Editor::default(),
-            settings_ui: settings_ui::Panel::default(),
+            settings_ui: settings_ui::Modal::default(),
             playlist: None,
             probe_tx,
             probe_rx,
@@ -106,15 +101,21 @@ impl App {
             last_network_retry: Instant::now(),
             confirm_close: false,
             allow_close: false,
+            was_busy: false,
+            debug_popup: None,
         };
-        if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("presets-edit") {
-            app.presets_ui.edit(2, &app.settings);
-            if let Some(d) = app.presets_ui.draft_mut() {
-                d.name = "MP4 melhor".into();
+        // Debug builds can start with the settings open, for screenshots.
+        if cfg!(debug_assertions) {
+            match std::env::var("DOWNRUST_OPEN").as_deref() {
+                Ok("settings") => app.settings_ui.open_at(&app.settings, Tab::Basic),
+                Ok("settings-adv") => app.settings_ui.open_at(&app.settings, Tab::Advanced),
+                Ok(p @ ("fmt" | "quality")) => app.debug_popup = Some(p.to_string()),
+                Ok("settings-consent") => {
+                    app.settings_ui.open_at(&app.settings, Tab::Advanced);
+                    app.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
+                }
+                _ => {}
             }
-        }
-        if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("settings-consent") {
-            app.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
         }
         app.load_versions(cc.egui_ctx.clone());
         // `downrust <url>...` (or "Open with") queues the links right away.
@@ -151,11 +152,10 @@ impl App {
                 self.url.clear();
                 self.url_error = None;
                 if playlist::is_playlist_url(&url) {
-                    self.playlist = Some(playlist_ui::Dialog::new(url, self.preset));
+                    self.playlist = Some(playlist_ui::Dialog::new(url, self.choice));
                     self.start_probe();
                 } else {
-                    let preset = &self.settings.presets[self.preset.min(self.settings.presets.len() - 1)];
-                    self.queue.add(&url, preset);
+                    self.queue.add(&url, &self.choice);
                 }
             }
             Err(e) => self.url_error = Some(e.into()),
@@ -222,7 +222,7 @@ impl App {
 
     fn playlist_dialog(&mut self, ctx: &egui::Context) {
         let Some(d) = &mut self.playlist else { return };
-        let preset = self.settings.presets.get(d.preset).map_or("", |p| p.name.as_str()).to_string();
+        let preset = d.preset.name();
         let dest = self.settings.dest.display().to_string();
         match d.show(ctx, &preset, &dest) {
             None => {}
@@ -234,10 +234,9 @@ impl App {
                 self.playlist = None;
             }
             Some(playlist_ui::Outcome::Queue(urls, sub)) => {
-                if let Some(p) = self.settings.presets.get(d.preset).cloned() {
-                    for u in urls {
-                        self.queue.add_in(&u, &p, sub.as_deref());
-                    }
+                let sub = sub.filter(|_| self.settings.playlist_subfolder);
+                for u in urls {
+                    self.queue.add_in(&u, &d.preset, sub.as_deref());
                 }
                 self.playlist = None;
             }
@@ -289,6 +288,11 @@ impl App {
                 }
             }
         }
+        let c = self.queue.counts();
+        if self.was_busy && !c.busy() && c.done > 0 && self.settings.open_when_done {
+            open_path(&self.settings.dest);
+        }
+        self.was_busy = c.busy();
         if self.last_network_retry.elapsed() >= NETWORK_RETRY {
             self.last_network_retry = Instant::now();
             self.queue.requeue_network();
@@ -349,7 +353,7 @@ impl App {
                     }
                     self.queue.requeue(id);
                 } else {
-                    self.open = Some(Section::Settings);
+                    self.settings_ui.open_at(&self.settings, Tab::Advanced);
                 }
             }
             Action::ChangeFolder => self.pick_folder(),
@@ -468,6 +472,9 @@ impl App {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::icon_button(ui, icons::GEAR, "Configurações", self.settings_ui.open).clicked() {
+                    self.settings_ui.open_at(&self.settings, Tab::Basic);
+                }
                 if widgets::ghost(ui, "Abrir pasta").clicked() {
                     open_path(&self.settings.dest);
                 }
@@ -481,13 +488,138 @@ impl App {
         });
     }
 
+    fn settings_dialog(&mut self, ctx: &egui::Context) {
+        let before = self.settings.choice;
+        if self.settings_ui.show(ctx, &mut self.settings) {
+            if self.settings.choice != before {
+                self.choice = self.settings.choice;
+            }
+            self.save_settings();
+        }
+    }
+
+    /// Picks a new format/quality from the boxes; remembered when the user asked for it.
+    fn set_choice(&mut self, p: Preset) {
+        self.choice = p;
+        if self.settings.remember_last && self.settings.choice != p {
+            self.settings.choice = p;
+            self.save_settings();
+        }
+    }
+
+    fn open_debug_popup(&mut self, ui: &egui::Ui, which: &str, salt: impl std::hash::Hash + std::fmt::Debug) {
+        if self.debug_popup.as_deref() == Some(which) {
+            self.debug_popup = None;
+            egui::Popup::open_id(ui.ctx(), ui.make_persistent_id(egui::IdSalt::new(salt)).with("popup"));
+        }
+    }
+
+    fn format_box(&mut self, ui: &mut egui::Ui, width: f32) {
+        self.open_debug_popup(ui, "fmt", "fmt");
+        let mut pick = None;
+        let mut unfav = None;
+        let current = self.choice;
+        egui::ComboBox::from_id_salt("fmt")
+            .width(width - 2.0 * ui.spacing().button_padding.x)
+            .selected_text(current.container.label())
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .height(560.0)
+            .show_ui(ui, |ui| {
+                ui.set_min_width(260.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                widgets::menu_group(ui, "Favoritos");
+                if self.settings.favorites.is_empty() {
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(8.0);
+                        ui.label(small("Use a estrela ao lado das caixas para fixar a combinação atual.").color(TEXT_MUTED));
+                    });
+                    ui.add_space(4.0);
+                }
+                for f in &self.settings.favorites {
+                    let r = widgets::menu_item(ui, *f == current, &f.name(), "", Some(true));
+                    if r.star_clicked {
+                        unfav = Some(*f);
+                    } else if r.clicked {
+                        pick = Some(*f);
+                        ui.close();
+                    }
+                }
+                ui.add_space(3.0);
+                widgets::divider(ui);
+                ui.add_space(3.0);
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                    for (group, list) in [("Vídeo", &Container::VIDEO[..]), ("Só áudio", &Container::AUDIO[..])] {
+                        widgets::menu_group(ui, group);
+                        for &c in list {
+                            if widgets::menu_item(ui, c == current.container, c.label(), c.note(), None).clicked {
+                                pick = Some(current.with_container(c));
+                                ui.close();
+                            }
+                        }
+                    }
+                });
+            });
+        if let Some(f) = unfav {
+            preset::toggle_favorite(&mut self.settings.favorites, f);
+            self.save_settings();
+        }
+        if let Some(p) = pick {
+            self.set_choice(p);
+        }
+    }
+
+    fn quality_box(&mut self, ui: &mut egui::Ui, width: f32) {
+        let mut pick = None;
+        let current = self.choice;
+        self.open_debug_popup(ui, "quality", ("quality", current.container));
+        egui::ComboBox::from_id_salt(("quality", current.container))
+            .width(width - 2.0 * ui.spacing().button_padding.x)
+            .selected_text(current.quality_label())
+            .height(340.0)
+            .show_ui(ui, |ui| {
+                ui.set_min_width(220.0);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                    for q in Preset::qualities(current.container) {
+                        let label = preset::quality_label(current.container, q);
+                        if widgets::menu_item(ui, q == current.quality, &label, preset::quality_note(current.container, q), None).clicked {
+                            pick = Some(Preset { quality: q, ..current });
+                            ui.close();
+                        }
+                    }
+                });
+            });
+        if let Some(p) = pick {
+            self.set_choice(p);
+        }
+    }
+
     fn url_row(&mut self, ui: &mut egui::Ui) {
-        let presets = &self.settings.presets;
-        self.preset = self.preset.min(presets.len() - 1);
+        const BOX_W: f32 = 150.0;
+        const BUTTON_W: f32 = 92.0;
         let mut submit = false;
-        ui.horizontal(|ui| {
-            let field_w = ui.available_width() - 170.0 - 92.0 - 2.0 * ui.spacing().item_spacing.x;
-            let resp = widgets::text_field(ui, &mut self.url, "Cole a URL do vídeo, playlist ou post…", field_w, self.url_error.is_some());
+        // Right to left so the URL field takes whatever width is left.
+        let size = egui::vec2(ui.available_width(), CONTROL_H);
+        ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::primary(ui, "Baixar", BUTTON_W, true).clicked() {
+                submit = true;
+            }
+            let fav = self.settings.favorites.contains(&self.choice);
+            let tip = if fav { "Tirar esta combinação dos favoritos" } else { "Favoritar esta combinação" };
+            if widgets::star_button(ui, fav, CONTROL_H, tip).clicked() {
+                preset::toggle_favorite(&mut self.settings.favorites, self.choice);
+                self.save_settings();
+            }
+            self.quality_box(ui, BOX_W);
+            self.format_box(ui, BOX_W);
+            let resp = widgets::text_field(
+                ui,
+                &mut self.url,
+                "Cole a URL do vídeo, playlist ou post…",
+                ui.available_width(),
+                self.url_error.is_some(),
+            );
             if resp.changed() {
                 self.url_error = None;
             }
@@ -505,17 +637,6 @@ impl App {
                     self.url = s.trim().to_string();
                     self.url_error = None;
                 }
-            }
-            egui::ComboBox::from_id_salt("preset")
-                .width(170.0 - 2.0 * ui.spacing().button_padding.x)
-                .selected_text(&presets[self.preset].name)
-                .show_ui(ui, |ui| {
-                    for (i, p) in presets.iter().enumerate() {
-                        ui.selectable_value(&mut self.preset, i, &p.name);
-                    }
-                });
-            if widgets::primary(ui, "Baixar", 92.0, true).clicked() {
-                submit = true;
             }
         });
         if let Some(e) = &self.url_error {
@@ -566,40 +687,6 @@ impl App {
         widgets::bar(ui, rect, Some(f), if all_done { SUCCESS } else { PRIMARY });
     }
 
-    fn sections(&mut self, ui: &mut egui::Ui) {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        let n = self.settings.presets.len();
-        if widgets::section_strip(ui, "Presets", &n.to_string(), self.open == Some(Section::Presets)) {
-            self.toggle(Section::Presets);
-        }
-        if self.open == Some(Section::Presets) {
-            egui::ScrollArea::vertical().id_salt("presets-scroll").max_height((ui.available_height() - 110.0).max(120.0)).show(ui, |ui| {
-                if self.presets_ui.show(ui, &mut self.settings) {
-                    self.save_settings();
-                }
-            });
-        }
-        widgets::divider(ui);
-        let open = self.open == Some(Section::Settings);
-        if widgets::section_strip(ui, "Configurações", &settings_ui::summary(&self.settings), open) {
-            self.toggle(Section::Settings);
-        }
-        if self.open == Some(Section::Settings) {
-            let (changed, req) = self.settings_ui.show(ui, &mut self.settings);
-            if changed {
-                self.save_settings();
-            }
-            if let Some(settings_ui::Request::PickFolder) = req {
-                self.pick_folder();
-            }
-        }
-        ui.spacing_mut().item_spacing.y = 6.0;
-    }
-
-    fn toggle(&mut self, s: Section) {
-        self.open = if self.open == Some(s) { None } else { Some(s) };
-    }
-
     fn queue_view(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add_space(GUTTER);
@@ -642,6 +729,7 @@ impl eframe::App for App {
         self.run_mirrors();
         self.start_jobs(&ctx);
         self.playlist_dialog(&ctx);
+        self.settings_dialog(&ctx);
         self.close_guard(&ctx);
         if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {
             ctx.request_repaint_after(Duration::from_secs(1));
@@ -673,22 +761,9 @@ impl eframe::App for App {
             .show(ui, |ui| self.footer(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| {
             ui.painter().rect_filled(ui.max_rect(), 0.0, SURFACE);
-            self.sections(ui);
             ui.add_space(4.0);
             self.queue_view(ui);
         });
-    }
-}
-
-/// Debug builds can start with a section open (`DOWNRUST_OPEN=presets`) for screenshots.
-fn debug_open_section() -> Option<Section> {
-    if !cfg!(debug_assertions) {
-        return None;
-    }
-    match std::env::var("DOWNRUST_OPEN").ok()?.as_str() {
-        "presets" | "presets-edit" => Some(Section::Presets),
-        "settings" | "settings-consent" => Some(Section::Settings),
-        _ => None,
     }
 }
 

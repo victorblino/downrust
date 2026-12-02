@@ -1,7 +1,7 @@
 //! Runs the real yt-dlp against a short public video. Needs network and yt-dlp + ffmpeg:
 //! `cargo test -- --ignored`
 
-use downrust::core::preset::Preset;
+use downrust::core::preset::{Container, Preset};
 use downrust::core::settings::Settings;
 use downrust::core::ytdlp::{self, DownloadArgs, Event};
 use std::process::Command;
@@ -11,7 +11,7 @@ use std::process::Command;
 fn downloads_audio_and_reports_meta_and_file() {
     let dir = tempfile::tempdir().unwrap();
     let settings = Settings { dest: dir.path().into(), ..Default::default() };
-    let preset = Preset::defaults().into_iter().find(|p| p.name == "MP3 320").unwrap();
+    let preset = Preset::new(Container::Mp3, Some(320));
     let ffmpeg = ytdlp::bundled("ffmpeg");
     let args = ytdlp::download_args(&DownloadArgs {
         url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
