@@ -102,7 +102,8 @@ impl Preset {
             push("--audio-quality");
             push(&self.quality.map_or("0".into(), |k| format!("{k}K")));
         } else {
-            let cap = self.quality.map_or(String::new(), |h| format!("[height<={h}]"));
+            // `<=?` keeps formats with unknown height (direct links from mirrors).
+            let cap = self.quality.map_or(String::new(), |h| format!("[height<=?{h}]"));
             push("-f");
             push(&format!("bv*{cap}+ba/b{cap}"));
             push("--merge-output-format");
@@ -249,7 +250,7 @@ mod tests {
     fn video_args_cap_height_and_merge() {
         let p = &Preset::defaults()[0];
         let a = p.args();
-        assert!(a.windows(2).any(|w| w == ["-f", "bv*[height<=1080]+ba/b[height<=1080]"]));
+        assert!(a.windows(2).any(|w| w == ["-f", "bv*[height<=?1080]+ba/b[height<=?1080]"]));
         assert!(a.windows(2).any(|w| w == ["--merge-output-format", "mp4"]));
         assert_eq!(a.last().unwrap(), "%(title)s [%(height)sp].%(ext)s");
     }

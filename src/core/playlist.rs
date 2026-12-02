@@ -53,6 +53,8 @@ pub fn probe_args(url: &str) -> Vec<String> {
     [
         "--flat-playlist",
         "--no-warnings",
+        "--encoding",
+        "utf-8",
         "--yes-playlist",
         "--print",
         "ENTRY|%(duration)s|%(url)s|%(title)s",

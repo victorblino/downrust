@@ -1,5 +1,6 @@
 pub mod format;
 pub mod link;
+pub mod mirror;
 pub mod playlist;
 pub mod preset;
 pub mod queue;

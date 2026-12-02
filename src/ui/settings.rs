@@ -99,6 +99,38 @@ impl Panel {
                     );
                 });
                 ui.end_row();
+
+                ui.label(RichText::new("Espelhos (sem login)").color(TEXT_MUTED));
+                changed |= ui.checkbox(&mut s.mirrors.enabled, "Tentar espelho quando o yt-dlp falhar").changed();
+                ui.end_row();
+                let m = &mut s.mirrors;
+                for (label, value, options) in [
+                    ("X / Twitter", &mut m.twitter, &["fxtwitter.com", "fixupx.com", "vxtwitter.com"][..]),
+                    ("Instagram", &mut m.instagram, &["kkinstagram.com", "kirkstagram.com", "eeinstagram.com", "instagramez.com"][..]),
+                    ("TikTok", &mut m.tiktok, &["tnktok.com", "vxtiktok.com", "tfxktok.com"][..]),
+                ] {
+                    ui.label(RichText::new(format!("   {label}")).color(TEXT_MUTED));
+                    ui.add_enabled_ui(m.enabled, |ui| {
+                        ui.horizontal(|ui| {
+                            egui::ComboBox::from_id_salt(label).width(150.0).selected_text(value.as_str()).show_ui(ui, |ui| {
+                                for o in options {
+                                    if ui.selectable_label(value == o, *o).clicked() {
+                                        *value = o.to_string();
+                                        changed = true;
+                                    }
+                                }
+                            });
+                            changed |= widgets::text_field(ui, value, "domínio próprio…", 200.0, value.trim().is_empty()).changed();
+                        });
+                    });
+                    ui.end_row();
+                }
+                ui.label("");
+                ui.add(
+                    egui::Label::new(small("Serviços de terceiros: eles recebem o link do post. Ordem: yt-dlp → espelho → cookies (se permitidos).").color(TEXT_MUTED))
+                        .wrap(),
+                );
+                ui.end_row();
             });
         });
         changed |= self.consent(ui.ctx(), s);

@@ -4,7 +4,7 @@ use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::theme::{self, *};
-use crate::core::playlist;
+use crate::core::{mirror, playlist};
 use crate::ui::playlist as playlist_ui;
 use crate::ui::{presets, settings as settings_ui};
 use crate::ui::queue_table::{self, Action};
@@ -56,6 +56,8 @@ pub struct App {
     probe_gen: u64,
     probe_pid: Option<u32>,
     probe_err: Option<String>,
+    mirror_tx: Sender<(JobId, Result<mirror::Media, String>)>,
+    mirror_rx: Receiver<(JobId, Result<mirror::Media, String>)>,
     ctx: egui::Context,
     last_network_retry: Instant,
 }
@@ -67,6 +69,7 @@ impl App {
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
         let (tx, rx) = channel();
         let (probe_tx, probe_rx) = channel();
+        let (mirror_tx, mirror_rx) = channel();
         let mut app = Self {
             preset: settings.default_preset,
             settings,
@@ -91,6 +94,8 @@ impl App {
             probe_gen: 0,
             probe_pid: None,
             probe_err: None,
+            mirror_tx,
+            mirror_rx,
             ctx: cc.egui_ctx.clone(),
             last_network_retry: Instant::now(),
         };
@@ -164,6 +169,28 @@ impl App {
         }
     }
 
+    fn run_mirrors(&mut self) {
+        if self.settings.mirrors.enabled {
+            for id in self.queue.take_mirror_candidates(|u| mirror::site(u).is_some()) {
+                let Some(url) = self.queue.get(id).map(|j| j.url.clone()) else { continue };
+                let (mirrors, tx, ctx) = (self.settings.mirrors.clone(), self.mirror_tx.clone(), self.ctx.clone());
+                std::thread::spawn(move || {
+                    let _ = tx.send((id, mirror::resolve(&url, &mirrors)));
+                    ctx.request_repaint();
+                });
+            }
+        }
+        while let Ok((id, r)) = self.mirror_rx.try_recv() {
+            let via = self
+                .queue
+                .get(id)
+                .and_then(|j| mirror::site(&j.url))
+                .map(|s| mirror::label(mirror::domain(&self.settings.mirrors, s)))
+                .unwrap_or_default();
+            self.queue.mirror_result(id, r.map(|m| (m.url, m.title, via)));
+        }
+    }
+
     fn poll_probe(&mut self) {
         while let Ok((generation, msg)) = self.probe_rx.try_recv() {
             let Some(d) = self.playlist.as_mut().filter(|_| generation == self.probe_gen) else { continue };
@@ -211,7 +238,8 @@ impl App {
         for id in self.queue.start_next(self.settings.concurrency as usize) {
             let Some(j) = self.queue.get(id) else { continue };
             let args = ytdlp::download_args(&DownloadArgs {
-                url: &j.url,
+                url: j.media.as_deref().unwrap_or(&j.url),
+                name: j.media.as_ref().and(j.title.as_deref()),
                 preset: &j.preset,
                 settings: &self.settings,
                 ffmpeg: self.ffmpeg.as_deref(),
@@ -304,6 +332,7 @@ impl App {
                 if self.settings.cookies.is_some() {
                     if let Some(j) = self.queue.get_mut(id) {
                         j.use_cookies = true;
+                        j.media = None;
                     }
                     self.queue.requeue(id);
                 } else {
@@ -505,6 +534,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.poll();
         self.poll_probe();
+        self.run_mirrors();
         self.start_jobs(&ctx);
         self.playlist_dialog(&ctx);
         if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {

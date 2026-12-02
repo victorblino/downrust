@@ -68,6 +68,7 @@ pub fn status_view(j: &Job, now: Instant) -> StatusView {
         Status::AlreadyHad => v("Já baixado", TEXT_MUTED, None, false),
         Status::WaitingNetwork => v("Aguardando rede", WARN, None, false),
         Status::Failed(ErrorKind::Disk) => v("Sem espaço", DANGER, None, false),
+        Status::TryingMirror(_) => v("Tentando espelho", PRIMARY, None, true),
         Status::Failed(k) => v("Erro", DANGER, Some(ytdlp::reason(k).into()), false),
     }
 }
@@ -81,7 +82,7 @@ fn row_actions(j: &Job) -> Vec<(&'static str, &'static str, Action)> {
         Status::Failed(_) | Status::WaitingNetwork => Some((widgets::RETRY, "Tentar de novo", Action::Requeue(id))),
         Status::AlreadyHad => Some((widgets::RETRY, "Baixar de novo", Action::Redownload(id))),
         Status::Done => Some(("↗", "Mostrar na pasta", Action::OpenFile(id))),
-        Status::Queued | Status::Converting => None,
+        Status::Queued | Status::Converting | Status::TryingMirror(_) => None,
     };
     let tail = if j.status.is_running() || j.status == Status::Paused {
         ("×", "Cancelar e apagar o arquivo parcial", Action::Cancel(id))

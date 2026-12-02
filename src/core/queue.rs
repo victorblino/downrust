@@ -17,12 +17,14 @@ pub enum Status {
     Done,
     AlreadyHad,
     WaitingNetwork,
+    /// yt-dlp failed; asking an embed mirror for a direct link.
+    TryingMirror(ErrorKind),
     Failed(ErrorKind),
 }
 
 impl Status {
     pub fn is_running(self) -> bool {
-        matches!(self, Self::Reading | Self::Downloading | Self::Converting)
+        matches!(self, Self::Reading | Self::Downloading | Self::Converting | Self::TryingMirror(_))
     }
 }
 
@@ -50,6 +52,9 @@ pub struct Job {
     pub force: bool,
     /// Folder under the destination, e.g. the playlist's name.
     pub subdir: Option<String>,
+    /// Direct media link from a mirror; downloaded instead of `url`.
+    pub media: Option<String>,
+    pub mirror_tried: bool,
     pub log: Vec<String>,
     last_progress: Instant,
 }
@@ -123,6 +128,8 @@ impl Queue {
             use_cookies: false,
             force: false,
             subdir: subdir.map(String::from),
+            media: None,
+            mirror_tried: false,
             log: Vec::new(),
             last_progress: Instant::now(),
         });
@@ -182,6 +189,43 @@ impl Queue {
         };
     }
 
+    /// Failed jobs a mirror may rescue, marked `TryingMirror`. Each job gets one mirror attempt per run.
+    pub fn take_mirror_candidates(&mut self, eligible: impl Fn(&str) -> bool) -> Vec<JobId> {
+        let mut ids = Vec::new();
+        for j in &mut self.jobs {
+            let Status::Failed(k) = j.status else { continue };
+            let rescuable = matches!(k, ErrorKind::Login | ErrorKind::NoMedia | ErrorKind::Other);
+            if rescuable && !j.mirror_tried && j.media.is_none() && eligible(&j.url) {
+                j.mirror_tried = true;
+                j.status = Status::TryingMirror(k);
+                ids.push(j.id);
+            }
+        }
+        ids
+    }
+
+    /// Outcome of a mirror lookup: queue the direct link, or fail with both reasons.
+    pub fn mirror_result(&mut self, id: JobId, r: Result<(String, Option<String>, String), String>) {
+        let Some(j) = self.get_mut(id) else { return };
+        let Status::TryingMirror(k) = j.status else { return };
+        match r {
+            Ok((media, title, via)) => {
+                j.media = Some(media);
+                j.via = Some(via);
+                if j.title.is_none() {
+                    j.title = title;
+                }
+                j.status = Status::Queued;
+                j.reset_run();
+            }
+            Err(e) => {
+                j.status = Status::Failed(k);
+                let orig = j.error.take().unwrap_or_default();
+                j.error = Some(format!("{orig}\nEspelho: {e}"));
+            }
+        }
+    }
+
     pub fn pause(&mut self, id: JobId) {
         if let Some(j) = self.get_mut(id).filter(|j| j.status.is_running() || j.status == Status::Queued) {
             j.status = Status::Paused;
@@ -194,6 +238,7 @@ impl Queue {
     pub fn requeue(&mut self, id: JobId) {
         if let Some(j) = self.get_mut(id).filter(|j| !j.status.is_running()) {
             j.status = Status::Queued;
+            j.mirror_tried = false;
             j.reset_run();
         }
     }
@@ -273,7 +318,14 @@ fn apply(j: &mut Job, ev: Event) {
         }
         Event::AlreadyDownloaded => j.status = Status::AlreadyHad,
         Event::Destination(p) => j.destination = Some(p),
-        Event::File(p) => j.file = Some(p),
+        Event::File(p) => {
+            // Progress totals are per stream (video, then audio); the merged file is the real size.
+            if let Ok(m) = std::fs::metadata(&p) {
+                j.total = Some(m.len());
+                j.done = m.len();
+            }
+            j.file = Some(p);
+        }
         Event::Error(msg) => j.error = Some(msg),
         Event::Outdated => {}
     }
@@ -338,6 +390,45 @@ mod tests {
         q.requeue_network();
         assert_eq!(q.get(2).unwrap().status, Status::Queued);
         assert_eq!(q.get(2).unwrap().error, None);
+    }
+
+    #[test]
+    fn mirror_rescue_flow() {
+        let mut q = Queue::default();
+        let p = Preset::defaults().remove(0);
+        q.add("https://x.com/a/status/1", &p);
+        q.add("https://youtube.com/watch?v=1", &p);
+        q.add("https://x.com/a/status/2", &p);
+        q.start_next(3);
+        for id in 1..=3 {
+            q.log_line(id, "ERROR: [twitter] No video could be found in this tweet");
+            q.finish(id, false);
+        }
+        let ids = q.take_mirror_candidates(|u| u.contains("x.com"));
+        assert_eq!(ids, vec![1, 3]);
+        assert!(q.take_mirror_candidates(|_| true).contains(&2), "only untried jobs");
+        assert!(!q.take_mirror_candidates(|_| true).contains(&1));
+
+        q.mirror_result(1, Ok(("https://v/1.mp4".into(), Some("@a · 1".into()), "fxtwitter".into())));
+        let j = q.get(1).unwrap();
+        assert_eq!((j.status, j.media.as_deref(), j.via.as_deref(), j.display_title()), (Status::Queued, Some("https://v/1.mp4"), Some("fxtwitter"), "@a · 1"));
+
+        q.mirror_result(3, Err("fxtwitter: HTTP 404".into()));
+        let j = q.get(3).unwrap();
+        assert_eq!(j.status, Status::Failed(ErrorKind::NoMedia));
+        assert!(j.error.as_deref().unwrap().ends_with("Espelho: fxtwitter: HTTP 404"));
+    }
+
+    #[test]
+    fn final_file_sets_real_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("a.mp4");
+        std::fs::write(&f, vec![0u8; 3000]).unwrap();
+        let mut q = q(1);
+        q.start_next(1);
+        q.log_line(1, "DR|100|100|NA|NA|NA");
+        q.log_line(1, &format!("FILE|{}", f.display()));
+        assert_eq!(q.get(1).unwrap().total, Some(3000));
     }
 
     #[test]
