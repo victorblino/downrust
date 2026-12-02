@@ -401,6 +401,11 @@ impl App {
                     reveal(&f);
                 }
             }
+            Action::Play(id) => {
+                if let Some(f) = self.queue.get(id).and_then(|j| j.file.clone()) {
+                    open_path(&f);
+                }
+            }
             Action::UseCookies(id) => {
                 if self.settings.cookies.is_some() {
                     if let Some(j) = self.queue.get_mut(id) {

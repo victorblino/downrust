@@ -18,6 +18,7 @@ pub enum Action {
     Cancel(JobId),
     Remove(JobId),
     OpenFile(JobId),
+    Play(JobId),
     UseCookies(JobId),
     ChangeFolder,
     ToggleLog(JobId),
@@ -82,13 +83,13 @@ fn row_actions(j: &Job) -> Vec<(&'static str, &'static str, Action)> {
         Status::Paused => Some((icons::PLAY, "Retomar", Action::Requeue(id))),
         Status::Failed(_) | Status::WaitingNetwork => Some((icons::RETRY, "Tentar de novo", Action::Requeue(id))),
         Status::AlreadyHad => Some((icons::RETRY, "Baixar de novo", Action::Redownload(id))),
-        Status::Done => Some((icons::OPEN, "Mostrar na pasta", Action::OpenFile(id))),
+        Status::Done => Some((icons::FOLDER, "Mostrar na pasta", Action::OpenFile(id))),
         Status::Queued | Status::Converting | Status::TryingMirror(_) => None,
     };
     let tail = if j.status.is_running() || j.status == Status::Paused {
-        (icons::CLOSE, "Cancelar e apagar o arquivo parcial", Action::Cancel(id))
+        (icons::TRASH, "Cancelar e apagar o arquivo parcial", Action::Cancel(id))
     } else {
-        (icons::CLOSE, "Tirar da lista", Action::Remove(id))
+        (icons::TRASH, "Tirar da lista", Action::Remove(id))
     };
     lead.into_iter().chain(std::iter::once(tail)).collect()
 }
@@ -143,7 +144,9 @@ fn row(ui: &mut Ui, j: &Job, selected: bool, now: Instant, actions: &mut Vec<Act
         p.rect_filled(rect, CornerRadius::ZERO, TINT_HOVER);
     }
     p.hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(1.0, DIVIDER));
-    if resp.clicked() {
+    if resp.double_clicked() && j.file.is_some() {
+        actions.push(Action::Play(j.id));
+    } else if resp.clicked() {
         actions.push(Action::Select(j.id));
     }
 
@@ -293,9 +296,9 @@ mod tests {
     #[test]
     fn actions_match_state() {
         let glyphs = |j: &Job| row_actions(j).iter().map(|a| a.0).collect::<Vec<_>>();
-        assert_eq!(glyphs(&job(&["DR|1|2|NA|NA|NA"], None)), [icons::PAUSE, icons::CLOSE]);
-        assert_eq!(glyphs(&job(&[], Some(true))), [icons::OPEN, icons::CLOSE]);
-        assert_eq!(glyphs(&job(&["ERROR: x"], Some(false))), [icons::RETRY, icons::CLOSE]);
+        assert_eq!(glyphs(&job(&["DR|1|2|NA|NA|NA"], None)), [icons::PAUSE, icons::TRASH]);
+        assert_eq!(glyphs(&job(&[], Some(true))), [icons::FOLDER, icons::TRASH]);
+        assert_eq!(glyphs(&job(&["ERROR: x"], Some(false))), [icons::RETRY, icons::TRASH]);
         let running = row_actions(&job(&[], None));
         assert_eq!(running.last().unwrap().2, Action::Cancel(1));
         let done = row_actions(&job(&[], Some(true)));

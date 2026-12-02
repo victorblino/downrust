@@ -13,7 +13,7 @@ from pathlib import Path
 from fontTools import subset
 
 VERSION = "2.1.1"
-REGULAR = ["star", "gear-six", "arrow-clockwise", "pause", "play", "x", "arrow-square-out", "check"]
+REGULAR = ["star", "gear-six", "arrow-clockwise", "pause", "play", "x", "folder-open", "check", "trash"]
 FILL = ["star"]
 OUT = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 

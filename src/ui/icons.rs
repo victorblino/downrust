@@ -7,7 +7,8 @@ pub const RETRY: &str = "\u{e036}";
 pub const PAUSE: &str = "\u{e39e}";
 pub const PLAY: &str = "\u{e3d0}";
 pub const CLOSE: &str = "\u{e4f6}";
-pub const OPEN: &str = "\u{e5de}";
+pub const FOLDER: &str = "\u{e256}";
 pub const CHECK: &str = "\u{e182}";
+pub const TRASH: &str = "\u{e4a6}";
 
-pub const ALL: [&str; 8] = [STAR, GEAR, RETRY, PAUSE, PLAY, CLOSE, OPEN, CHECK];
+pub const ALL: [&str; 9] = [STAR, GEAR, RETRY, PAUSE, PLAY, CLOSE, FOLDER, CHECK, TRASH];
