@@ -232,6 +232,118 @@ const boards = [
   ["13 · Configurações · pedir permissão de cookies", "Aparece ao escolher um navegador pela primeira vez (ou via 'Usar cookies do navegador…' num erro).", app({ open: "settings", section: settings.replace('<span class="small st-ok">Permitido em 01/12/2026</span><span class="btn ghost">Revogar</span>', ""), dialog: cookieDialog })],
   ["14 · Fechar com downloads ativos", "Confirmação só quando há algo em andamento.", app({ dialog: closeDialog })],
 ];
+/* ───── v2: Formato + Qualidade, favoritos, Configurações em modal ───── */
+const VDL = "C:\\Users\\victo\\Videos\\downrust";
+const it = (label, o = {}) => `<div class="it ${o.cur ? "cur" : ""} ${o.hover ? "hover" : ""}"><span style="overflow:hidden;text-overflow:ellipsis" title="${label}">${label}</span><span class="d">${o.d ?? ""}</span><span class="star ${o.fav ? "on" : ""} ${o.starHover ? "hover" : ""}"></span></div>`;
+const grp = (t) => `<div class="grp">${t}</div>`;
+const menu = (w, body) => `<div class="menu" style="width:${w}px">${body}</div>`;
+
+const FMT_ALL = (favs = []) => grp("Vídeo") + [["MP4", "H.264 + AAC"], ["MKV", "qualquer codec"], ["WEBM", "VP9/AV1 + Opus"], ["MOV", "H.264"]].map(([f, d]) => it(f, { d, fav: favs.includes(f), cur: f === "MP4" })).join("")
+  + grp("Só áudio") + [["MP3", "compatível"], ["M4A", "AAC"], ["OPUS", "menor arquivo"], ["FLAC", "sem perda"], ["WAV", "sem compressão"], ["OGG", "Vorbis"]].map(([f, d]) => it(f, { d, fav: favs.includes(f) })).join("");
+const Q_VIDEO = (favs, cur = "1080p", hover) => it("Melhor", { d: "até 4320p", fav: favs.includes("Melhor"), cur: cur === "Melhor" })
+  + ["4320p", "2160p", "1440p", "1080p", "720p", "480p", "360p", "240p", "144p"].map((q) => it(q, { d: { "4320p": "8K", "2160p": "4K", "1440p": "2K", "1080p": "Full HD", "720p": "HD" }[q] ?? "", fav: favs.includes(q), cur: q === cur, hover: q === hover })).join("");
+const Q_AUDIO = (favs) => it("Melhor", { d: "sem reconverter", cur: true }) + ["320 kbps", "256 kbps", "192 kbps", "128 kbps", "96 kbps", "64 kbps"].map((q) => it(q, { fav: favs.includes(q) })).join("");
+
+function app2(o = {}) {
+  const rows = o.rows ?? ROWS.map((r) => ({ ...r, f: r.f.replace("MP4 1080p", "MP4 · 1080p").replace("MP4 melhor", "MP4 · melhor").replace("MP3 320", "MP3 · 320").replace("M4A", "M4A · melhor") }));
+  const count = (k) => rows.filter((r) => r.st === k).length;
+  const star = o.variant === "A" ? `<span class="star ${o.comboFav ? "on" : ""}" title="Favoritar esta combinação" style="height:var(--control-h);width:var(--control-h)"></span>` : "";
+  const cols = o.variant === "A" ? "1fr 150px 150px var(--control-h) auto" : "1fr 150px 150px auto";
+  return `<div class="win app">
+    ${o.banner ?? ""}
+    <div class="hd"><div><div class="t">downrust v0.1.0</div><div class="small v">yt-dlp 2026.11.23 · ffmpeg N-129419</div></div>
+      <div class="right"><span class="btn ghost">Abrir pasta</span><span class="btn ghost ${o.gearOn ? "selected" : ""}" title="Configurações">⚙ Configurações</span></div></div>
+    <div class="sep"></div>
+    <div class="urlrow" style="grid-template-columns:${cols}">
+      <span class="input ${o.url ? "focus" : "placeholder"}">${o.url ?? "Cole a URL do vídeo, playlist ou post…"}</span>
+      <span class="select ${o.openFmt ? "focus" : ""}" style="${o.openFmt ? "border-color:var(--color-focus)" : ""}">${o.fmt ?? "MP4"}</span>
+      <span class="select" style="${o.openQ ? "border-color:var(--color-focus)" : ""}">${o.q ?? "1080p"}</span>
+      ${star}
+      <span class="btn primary" style="width:92px;justify-content:center">Baixar</span>
+    </div>
+    <div class="dest small muted">Salvar em <span style="color:var(--color-text)">${o.dest ?? VDL}</span><span class="btn">Trocar…</span></div>
+    <div class="qh"><span class="strong">Fila</span><span class="small muted">${rows.length}</span><span class="btn ghost">Limpar concluídos</span></div>
+    <div class="qwrap">${table(rows).replace("<th>Preset</th>", "<th>Formato</th>")}</div>
+    <div class="ft"><div class="line small"><span class="st-run"><span class="spinner"></span> ${count("run") + count("conv")} baixando · ${count("ok")} concluídos · ${count("wait") + count("read")} na fila · ${count("pause")} pausado · ${count("err")} erro</span><span class="r muted">9,5 MB/s · 2,3 GB restantes</span></div><div class="bar"><span style="width:58%"></span></div></div>
+    ${o.popup ? `<div style="position:absolute;top:${o.popTop ?? 108}px;left:${o.popLeft}px">${o.popup}</div>` : ""}
+    ${o.dialog ? `<div class="overlay">${o.dialog}</div>` : ""}
+  </div>`;
+}
+const W = 1120, FMT_LEFT = W - 12 - 92 - 12 - 150 - 12 - 150, Q_LEFT = W - 12 - 92 - 12 - 150;
+const FMT_LEFT_A = FMT_LEFT - 26 - 12, Q_LEFT_A = Q_LEFT - 26 - 12;
+
+const fmtMenuA = menu(260, grp("Favoritos") + it("MP4 · 1080p", { cur: true, fav: true }) + it("MP3 · 320 kbps", { fav: true }) + it("MP4 · 2160p · 60 fps · AV1", { fav: true, hover: true }) + it("M4A · melhor", { fav: true })
+  + '<div class="sep" style="margin:var(--space-2) 0"></div><div class="scroll">' + FMT_ALL() + "</div>");
+const fmtMenuB = menu(260, grp("Favoritos") + it("MP4", { cur: true, fav: true, d: "H.264 + AAC" }) + it("MP3", { fav: true, d: "compatível" })
+  + '<div class="sep" style="margin:var(--space-2) 0"></div><div class="scroll">' + FMT_ALL(["MP4", "MP3"]).replace(/<div class="it cur/, '<div class="it') + "</div>");
+const qMenuB = menu(220, grp("Favoritos") + it("1080p", { cur: true, fav: true, d: "Full HD" }) + it("2160p", { fav: true, d: "4K" })
+  + '<div class="sep" style="margin:var(--space-2) 0"></div><div class="scroll">' + Q_VIDEO(["1080p", "2160p"], "", "720p").replace(/★/g, "★") + "</div>");
+const qMenuAudio = menu(220, grp("Favoritos") + '<div class="hint">Clique em ☆ para fixar aqui.</div>' + '<div class="sep" style="margin:var(--space-2) 0"></div>' + Q_AUDIO([]));
+const qMenuStar = menu(220, grp("Favoritos") + it("1080p", { fav: true, d: "Full HD" }) + it("2160p", { fav: true, d: "4K" }) + it("720p", { fav: true, d: "HD", hover: true })
+  + '<div class="sep" style="margin:var(--space-2) 0"></div><div class="scroll">' + Q_VIDEO(["1080p", "2160p", "720p"], "1080p") + "</div>");
+
+/* modal de configurações */
+const row2 = (label, ctl, note) => `<span class="label">${label}</span><div style="display:flex;gap:var(--space-4);align-items:center;min-width:0">${ctl}</div>${note ? `<span></span><span class="small muted">${note}</span>` : ""}`;
+const head = (t) => `<div class="strong" style="grid-column:1/-1;padding-top:var(--space-3);border-top:1px solid var(--color-divider);margin-top:var(--space-2)">${t}</div>`;
+const chip = (t) => `<span class="btn" style="height:22px;padding:0 var(--space-3);gap:var(--space-3)"><span class="muted">⋮⋮</span>${t}<span class="muted">×</span></span>`;
+function settingsModal(tab, o = {}) {
+  const basic = `<div class="form" style="padding:0">
+    ${row2("Pasta padrão", `<span class="input ${o.badDir ? "error" : ""}" style="flex:1">${o.badDir ? "E:\\Videos\\downrust" : VDL}</span><span class="btn">Escolher…</span>`)}
+    ${o.badDir ? `<span></span><span class="field-error">Não dá pra gravar em E:\\Videos\\downrust: o disco não está conectado.</span>` : ""}
+    ${row2("Playlists", `<span class="check on"><i></i>Salvar numa subpasta com o nome da playlist</span>`)}
+    ${row2("Downloads simultâneos", `<span class="input" style="width:64px">3</span><span class="small muted">1–10</span>`)}
+    ${row2("Formato ao abrir", `<span class="select" style="width:150px">MP4</span><span class="select" style="width:150px">1080p</span><span class="check"><i></i>Lembrar o último usado</span>`)}
+    ${row2("Arquivo já existe", `<span class="select" style="width:308px">Pular e marcar "Já baixado"</span>`)}
+    ${row2("Ao terminar", `<span class="check on"><i></i>Notificação do Windows</span><span class="check"><i></i>Abrir a pasta</span>`)}
+    ${head("Favoritos")}
+    ${row2("Formatos", o.noFav ? `<span class="small muted">Nenhum. Favorite com ☆ na lista de formatos.</span>` : `${chip("MP4")}${chip("MP3")}${chip("FLAC")}`)}
+    ${row2("Qualidades", o.noFav ? `<span class="small muted">Nenhuma. Favorite com ☆ na lista de qualidades.</span>` : `${chip("1080p")}${chip("2160p")}${chip("320 kbps")}`, o.noFav ? "" : "Arraste para reordenar. A ordem aqui é a ordem no topo das listas.")}
+  </div>`;
+  const adv = `<div class="form" style="padding:0">
+    <div class="strong" style="grid-column:1/-1">Vídeo</div>
+    ${row2("Codec preferido", `<span class="select" style="width:308px">H.264 (abre em qualquer lugar)</span>`, "AV1 e VP9 dão arquivos menores, mas nem todo player abre.")}
+    ${row2("FPS máximo", `<span class="select" style="width:150px">60</span><span class="check"><i></i>Preferir HDR quando houver</span>`)}
+    ${head("Áudio")}
+    ${row2("Áudio do vídeo", `<span class="select" style="width:150px">Melhor</span><span class="select" style="width:150px">Idioma original</span>`)}
+    ${row2("Normalizar volume", `<span class="check"><i></i>Ajustar volume (loudnorm) ao converter para áudio</span>`)}
+    ${head("Arquivo")}
+    ${row2("Nome do arquivo", `<span class="input ${o.badTpl ? "error" : ""}" style="flex:1">${o.badTpl ? "%(artist)s - %(titel)s.%(ext)s" : "%(uploader)s - %(title)s.%(ext)s"}</span>`)}
+    ${o.badTpl ? `<span></span><span class="field-error">Campo desconhecido: %(titel)s. Você quis dizer %(title)s?</span>` : `<span class="label">Prévia</span><span class="small preview">Soundgarden - Black Hole Sun.mp4</span>`}
+    ${row2("", `<span class="small muted">Campos: %(title)s %(uploader)s %(upload_date)s %(height)s · ver todos…</span>`)}
+    ${row2("Embutir no arquivo", `<span class="check on"><i></i>Capa</span><span class="check on"><i></i>Metadados</span><span class="check on"><i></i>Capítulos</span>`)}
+    ${row2("Legendas", `<span class="check on"><i></i>Baixar</span><span class="input" style="width:120px">pt, en</span><span class="select" style="width:170px">Embutir no vídeo</span>`)}
+    ${row2("", `<span class="check"><i></i>Incluir legendas automáticas</span>`)}
+    ${row2("SponsorBlock", `<span class="select" style="width:308px">Marcar patrocínios como capítulos</span>`, "Só YouTube. Usa a base pública do sponsor.ajay.app.")}
+    ${head("Rede")}
+    ${row2("Limite de velocidade", `<span class="input placeholder" style="width:120px">sem limite</span><span class="small muted">ex.: 5M, 800K</span>`)}
+    ${row2("Proxy", `<span class="input placeholder" style="flex:1">socks5://127.0.0.1:1080</span>`)}
+    ${row2("Cookies do navegador", `<span class="select" style="width:170px">Firefox</span><span class="small st-ok">Permitido em 01/12/2026</span><span class="btn ghost">Revogar</span>`)}
+    ${row2("Espelhos (sem login)", `<span class="check on"><i></i>Tentar espelho quando o yt-dlp falhar</span>`)}
+  </div>`;
+  const body = tab === "adv" ? adv : basic;
+  return `<div class="dialog" style="width:760px;max-width:none;height:600px;display:flex;flex-direction:column">
+    <div class="dialog-h" style="display:flex;align-items:center;gap:var(--space-6)">Configurações<div class="tabs" style="font-size:var(--text-body);font-weight:var(--weight-regular)"><span class="btn ghost ${tab !== "adv" ? "selected" : ""}">Básico</span><span class="btn ghost ${tab === "adv" ? "selected" : ""}">Avançado</span></div><span class="ib" style="margin-left:auto">×</span></div>
+    <div style="flex:1;overflow:hidden;position:relative;padding:var(--space-4) var(--space-6) var(--space-5)">${body}${tab === "adv" ? '<div style="position:absolute;right:4px;top:12px;width:4px;height:180px;border-radius:2px;background:var(--color-border-hover)"></div>' : ""}</div>
+    <div class="dialog-f"><span class="btn ghost" style="margin-right:auto">Restaurar padrões</span><span class="btn ghost">Cancelar</span><span class="btn primary ${o.badDir || o.badTpl ? "disabled" : ""}">Salvar</span></div>
+  </div>`;
+}
+const discard = `<div class="dialog" style="width:440px;box-shadow:var(--shadow-strong)"><div class="dialog-h">Descartar alterações?</div><div class="dialog-b"><div class="muted">Você mudou 3 configurações e não salvou.</div></div><div class="dialog-f"><span class="btn ghost">Voltar</span><span class="btn" style="color:var(--color-danger)">Descartar</span></div></div>`;
+const stacked = (under, over) => `<div style="position:relative;width:760px">${under}<div style="position:absolute;inset:-1px;background:var(--color-overlay);border-radius:var(--radius-lg);display:grid;place-items:center">${over}</div></div>`;
+
+const boardsV2 = [
+  ["15 · v2 · Principal (versão A: combinações)", "Formato e Qualidade em caixas separadas. ☆ ao lado favorita a combinação atual; as combinações favoritas aparecem no topo da caixa Formato. Seções de Presets/Configurações saíram: ⚙ no cabeçalho abre o modal. Pasta padrão Vídeos\\downrust.", app2({ variant: "A", comboFav: true })],
+  ["16 · v2 · Formato aberto (versão A)", "Topo: combinações favoritas (escolher uma preenche as duas caixas). Abaixo: todos os formatos, agrupados, com ☆ em cada.", app2({ variant: "A", comboFav: true, openFmt: true, popup: fmtMenuA, popLeft: FMT_LEFT_A })],
+  ["17 · v2 · Principal (versão B: favoritos por caixa)", "Sem ☆ ao lado: cada caixa tem os próprios favoritos.", app2({ variant: "B" })],
+  ["18 · v2 · Formato aberto (versão B)", "Favoritos no topo, lista completa abaixo (rola). ☆/★ em cada linha, clique não fecha a lista.", app2({ variant: "B", openFmt: true, popup: fmtMenuB, popLeft: FMT_LEFT })],
+  ["19 · v2 · Qualidade aberta · vídeo (A e B)", "Mesma peça nas duas versões. Lista longa rola; favoritos ficam fixos no topo.", app2({ variant: "B", openQ: true, popup: qMenuB, popLeft: Q_LEFT })],
+  ["20 · v2 · Qualidade aberta · áudio sem favoritos", "Ao trocar MP4 → MP3 a caixa vira bitrate, mesma largura. Sem favoritos: dica no lugar.", app2({ variant: "B", fmt: "MP3", q: "Melhor", openQ: true, popup: qMenuAudio, popLeft: Q_LEFT })],
+  ["21 · v2 · Configurações · Básico", "Modal pelo ⚙. Cabeçalho, abas e rodapé fixos.", app2({ variant: "B", gearOn: true, dialog: settingsModal("basic") })],
+  ["22 · v2 · Configurações · Avançado", "Tudo o que é opcional. Rola por dentro. Prévia do nome com Black Hole Sun.", app2({ variant: "B", gearOn: true, dialog: settingsModal("adv") })],
+  ["23 · v2 · Configurações · erros", "Pasta inválida (Básico) e modelo de nome com campo errado (Avançado): erro sob o campo, Salvar desabilitado.", app2({ variant: "B", gearOn: true, dialog: settingsModal("basic", { badDir: true }) }) + '<div style="height:var(--space-6)"></div>' + app2({ variant: "B", gearOn: true, dialog: settingsModal("adv", { badTpl: true }) })],
+  ["24 · v2 · Configurações · sem favoritos + descartar", "Fechar com mudanças não salvas pergunta antes.", app2({ variant: "B", gearOn: true, dialog: stacked(settingsModal("basic", { noFav: true }), discard) })],
+  ["25 · v2 · Folha · menu e estrela", "Peça nova do sistema: item normal, hover, atual (✓), favorito (★), estrela em hover.", `<div style="display:flex;gap:var(--space-6);align-items:flex-start">${qMenuStar}${menu(220, it("normal") + it("hover", { hover: true }) + it("atual", { cur: true }) + it("favorito", { fav: true }) + it("estrela em hover", { starHover: true }) + it("Texto bem longo de uma combinação salva · 2160p · 60 fps · AV1 · legendas pt", { fav: true }))}</div>`],
+];
+boards.push(...boardsV2);
 const only = new URLSearchParams(location.search).get("b");
 document.getElementById("page").innerHTML = boards.filter((_, i) => !only || i + 1 === +only).map((b) => board(...b)).join("");
 </script>

@@ -54,5 +54,13 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 - 2026-12-01 — vxinstagram dropped from mirror options: it returned 404 for public posts in testing; fxtwitter (JSON API), kkinstagram (redirect) and tnktok (og:video) verified live.
 - 2026-12-01 — Links without https:// are accepted and completed; the error only says the text isn't a link — user asked not to force the scheme.
 
+- 2026-12-02 — v2 drawn (boards 15–25): Formato and Qualidade as two separate dropdowns; favourites (★) pinned at the top of each list — user wants "quanto mais opções melhor" with favourites. Two variants for the user to pick: A (favourite combinations in the Formato list + ☆ next to the boxes) and B (favourites per box).
+- 2026-12-02 — Presets and Settings leave the main window and become one modal opened from "⚙ Configurações" in the header, with Básico/Avançado tabs — user asked for a modal and a basic/advanced split. Modal has a fixed height so switching tabs doesn't jump.
+- 2026-12-02 — Default folder becomes Vídeos\downrust — user's pick.
+- 2026-12-02 — Filename preview sample is "Soundgarden - Black Hole Sun" — user's pick.
+- 2026-12-02 — New system pieces: dropdown menu (.menu: groups, ✓ current, ☆/★ per row) and tabs as ghost buttons — design/ui.css.
+
 ## Open questions
 - UI language: pt-BR only, or also English? (assumed pt-BR)
+- v2 favourites: variant A (combinations) or B (per box)? Boards 15–18.
+- Star and gear glyphs (★ ☆ ⚙) must exist in the bundled fonts, or be painted like the retry arrow.
