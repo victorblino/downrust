@@ -190,6 +190,10 @@ pub fn reason(kind: ErrorKind) -> &'static str {
 pub fn parse_ffmpeg_version(out: &str) -> Option<String> {
     let v = out.lines().next()?.strip_prefix("ffmpeg version ")?.split_whitespace().next()?;
     let v = v.trim_start_matches('n');
+    if let Some(rest) = v.strip_prefix("N-") {
+        // Nightly builds: "N-129419-gf45a79f629-20261201" -> "N-129419".
+        return Some(format!("N-{}", rest.split('-').next().unwrap_or(rest)));
+    }
     let short: String = v.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
     Some(if short.is_empty() { v.chars().take(12).collect() } else { short })
 }
@@ -283,7 +287,7 @@ mod tests {
     #[test]
     fn ffmpeg_version() {
         assert_eq!(parse_ffmpeg_version("ffmpeg version 7.1-full_build-www.gyan.dev Copyright"), Some("7.1".into()));
-        assert_eq!(parse_ffmpeg_version("ffmpeg version N-117000-g1234 Copyright").as_deref(), Some("N-117000-g12"));
+        assert_eq!(parse_ffmpeg_version("ffmpeg version N-129419-gf45a79f629-20261201 Copyright").as_deref(), Some("N-129419"));
         assert_eq!(parse_ffmpeg_version("garbage"), None);
     }
 }

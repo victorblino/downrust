@@ -21,10 +21,33 @@ Paste a link from YouTube, X/Twitter, Instagram, TikTok, Reddit, Twitch, SoundCl
 cargo run --release
 ```
 
-downrust looks for `yt-dlp` and `ffmpeg` in a `bin/` folder next to the executable first, then on `PATH`. To fetch them into `bin/` on Windows:
+downrust looks for `yt-dlp` and `ffmpeg` in a `bin/` folder next to the executable first, then on `PATH`. To fetch the standalone builds into `bin/` on Windows:
 
 ```powershell
-./scripts/fetch-bins.ps1
+./scripts/fetch-bins.ps1                        # target/release/bin
+./scripts/fetch-bins.ps1 -Dest target/debug/bin # for cargo run
+```
+
+You can also pass links on the command line: `downrust <url> [<url>...]`.
+
+## Tests
+
+```sh
+cargo test                      # unit tests (offline)
+cargo test -- --include-ignored # also hits yt-dlp and the mirrors over the network
+```
+
+## Layout
+
+```
+src/
+  main.rs        window setup
+  app.rs         app state and wiring
+  theme.rs       design tokens mapped to egui
+  core/          no UI: presets, settings, queue, yt-dlp args/parsing, playlists, mirrors, process runner
+  ui/            egui pieces: queue table, presets, settings, playlist and other dialogs
+tests/           live integration tests (ignored by default)
+design/          tokens and HTML mockups of every screen
 ```
 
 ## Design
