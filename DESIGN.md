@@ -9,7 +9,7 @@ Presets are editable. Default output folder is the user's Downloads, changeable.
 
 ## Audience and voice
 People comfortable with tools (already know what yt-dlp/ffmpeg are). Short, direct labels, no marketing copy.
-Portuguese (Brazil) UI (assumed). Sizes in MB/GB, durations 1:23:45.
+UI in English, Spanish and Brazilian Portuguese, following the system language by default. Sizes in MB/GB, durations 1:23:45.
 
 ## Mood
 Words: utilitarian, crisp, polished-ImGui. Dense one-window tool with every edge aligned and colours chosen on purpose.
@@ -66,4 +66,4 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 - 2026-12-02 — Avançado ships without "Preferir HDR", "Áudio do vídeo/idioma" and "Notificação do Windows" from the boards: no reliable yt-dlp switch for the first two, and the third needs a notification dependency. "Ao terminar" opens the folder instead.
 
 ## Open questions
-- UI language: pt-BR only, or also English? (assumed pt-BR)
+- UI language: en, es and pt-BR, chosen in Settings (decided 2026-12-02).

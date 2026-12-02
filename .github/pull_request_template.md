@@ -46,6 +46,6 @@ Tested on:
 ## Checklist
 
 - [ ] PR title follows Conventional Commits (`feat(ui): ...`, `fix: ...`); it becomes the squash commit
-- [ ] UI text is in Brazilian Portuguese
+- [ ] New UI text added to `src/i18n/table.rs` in English, Spanish and Brazilian Portuguese
 - [ ] `DESIGN.md` updated if a design decision changed
 - [ ] `README.md` updated if usage or install changed

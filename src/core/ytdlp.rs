@@ -2,6 +2,7 @@
 
 use super::preset::Preset;
 use super::settings::{OnExists, Settings};
+use crate::i18n as t;
 use std::path::{Path, PathBuf};
 
 pub const PROGRESS_TEMPLATE: &str = "download:DR|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s";
@@ -185,12 +186,12 @@ pub fn classify(msg: &str) -> ErrorKind {
 /// Short pt-BR reason shown next to the status.
 pub fn reason(kind: ErrorKind) -> &'static str {
     match kind {
-        ErrorKind::Login => "Precisa de login",
-        ErrorKind::Network => "Falha de rede",
-        ErrorKind::Disk => "Sem espaço",
-        ErrorKind::Unsupported => "Site não suportado",
-        ErrorKind::NoMedia => "Nada para baixar nesse link",
-        ErrorKind::Other => "Falhou",
+        ErrorKind::Login => t::needs_login(),
+        ErrorKind::Network => t::network_failed(),
+        ErrorKind::Disk => t::no_space(),
+        ErrorKind::Unsupported => t::unsupported_site(),
+        ErrorKind::NoMedia => t::nothing_to_download(),
+        ErrorKind::Other => t::failed(),
     }
 }
 

@@ -1,4 +1,6 @@
-//! pt-BR display formats: sizes "612,4 MB", speeds "6,1 MB/s", durations "1:12".
+//! Display formats in the current language: sizes "612,4 MB" / "612.4 MB", speeds, durations "1:12", dates.
+
+use crate::i18n::{self, Lang};
 
 pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
@@ -20,8 +22,12 @@ pub fn duration(secs: u64) -> String {
     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
 }
 
-/// `dd/mm/yyyy` for a unix timestamp (UTC).
+/// `dd/mm/yyyy`, or `yyyy-mm-dd` in English, for a unix timestamp (UTC).
 pub fn date(unix: u64) -> String {
+    date_in(i18n::lang(), unix)
+}
+
+fn date_in(lang: Lang, unix: u64) -> String {
     let days = (unix / 86_400) as i64;
     // Howard Hinnant's civil_from_days.
     let z = days + 719_468;
@@ -33,11 +39,16 @@ pub fn date(unix: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{d:02}/{m:02}/{y}")
+    if lang == Lang::En { format!("{y}-{m:02}-{d:02}") } else { format!("{d:02}/{m:02}/{y}") }
 }
 
 fn decimal(v: f64, places: usize) -> String {
-    format!("{v:.places$}").replace('.', ",")
+    decimal_in(i18n::lang(), v, places)
+}
+
+fn decimal_in(lang: Lang, v: f64, places: usize) -> String {
+    let s = format!("{v:.places$}");
+    if lang == Lang::En { s } else { s.replace('.', ",") }
 }
 
 #[cfg(test)]
@@ -67,5 +78,12 @@ mod tests {
         assert_eq!(date(0), "01/01/1970");
         assert_eq!(date(1_796_083_200), "01/12/2026");
         assert_eq!(date(951_782_400), "29/02/2000");
+    }
+
+    #[test]
+    fn english_uses_a_point_and_iso_dates() {
+        assert_eq!(decimal_in(Lang::En, 612.44, 1), "612.4");
+        assert_eq!(decimal_in(Lang::Es, 612.44, 1), "612,4");
+        assert_eq!(date_in(Lang::En, 1_796_083_200), "2026-12-01");
     }
 }
