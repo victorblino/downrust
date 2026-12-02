@@ -1,0 +1,62 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug, triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Paste https://...
+        2. Pick MP4 · 1080p
+        3. Click Baixar
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Example link
+      description: A public link that shows the problem, if there is one.
+  - type: input
+    id: version
+    attributes:
+      label: downrust version
+      description: Shown in the top left of the app, e.g. v0.2.0.
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: yt-dlp and ffmpeg versions
+      description: Shown under the app name, e.g. "yt-dlp 2026.11.20 · ffmpeg 7.1".
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows x64, Windows ARM64, Linux x64, Linux ARM64, macOS Apple Silicon, macOS Intel]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Select the failed download and click "Abrir log completo", then paste it here.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
