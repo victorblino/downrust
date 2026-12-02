@@ -5,6 +5,7 @@ use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::core::{mirror, playlist};
+use crate::demo::{self, Demo};
 use crate::theme::{self, *};
 use crate::ui::icons;
 use crate::ui::playlist as playlist_ui;
@@ -61,14 +62,16 @@ pub struct App {
     confirm_close: bool,
     allow_close: bool,
     was_busy: bool,
-    /// Debug builds: dropdown to open on the first frame (`DOWNRUST_OPEN=fmt|quality`), for screenshots.
-    debug_popup: Option<String>,
+    /// Started with `--demo`: nothing is saved and yt-dlp never runs.
+    demo: bool,
+    /// Dropdown to open on the first frame (`--demo format|quality`).
+    demo_popup: Option<Demo>,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, args: demo::Args) -> Self {
         theme::apply(&cc.egui_ctx);
-        let settings_path = Settings::default_path();
+        let settings_path = Settings::default_path().filter(|_| args.demo.is_none());
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
         let (tx, rx) = channel();
         let (probe_tx, probe_rx) = channel();
@@ -102,39 +105,54 @@ impl App {
             confirm_close: false,
             allow_close: false,
             was_busy: false,
-            debug_popup: None,
+            demo: args.demo.is_some(),
+            demo_popup: None,
         };
-        // Debug builds can start with the settings open, for screenshots.
-        if cfg!(debug_assertions) {
-            match std::env::var("DOWNRUST_OPEN").as_deref() {
-                Ok("settings") => app.settings_ui.open_at(&app.settings, Tab::Basic),
-                Ok("settings-adv") => app.settings_ui.open_at(&app.settings, Tab::Advanced),
-                Ok(p @ ("fmt" | "quality")) => app.debug_popup = Some(p.to_string()),
-                Ok("settings-consent") => {
-                    app.settings_ui.open_at(&app.settings, Tab::Advanced);
-                    app.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
-                }
-                Ok("demo") => app.demo_queue(),
-                Ok("playlist") => {
-                    let mut d = playlist_ui::Dialog::new("https://www.youtube.com/watch?v=demo1&list=PLdemo".into(), app.choice);
-                    for i in 1..=12 {
-                        let (title, url) = (format!("Aula {i} · Ownership, borrowing e lifetimes na prática"), format!("demo{i}"));
-                        d.push(playlist::ProbeLine::Entry(playlist::Entry { title, url, duration: Some(754), available: i != 4 }));
-                    }
-                    d.push(playlist::ProbeLine::Title("Curso de Rust".into()));
-                    d.finish(true, None);
-                    app.playlist = Some(d);
-                }
-                _ => {}
-            }
+        match args.demo {
+            Some(d) => app.start_demo(d),
+            None => app.load_versions(cc.egui_ctx.clone()),
         }
-        app.load_versions(cc.egui_ctx.clone());
-        // `downrust <url>...` (or "Open with") queues the links right away.
-        for arg in std::env::args().skip(1) {
-            app.url = arg;
+        for url in args.urls {
+            app.url = url;
             app.submit();
         }
         app
+    }
+
+    fn start_demo(&mut self, d: Demo) {
+        {
+            let mut v = self.versions.lock().unwrap();
+            (v.ytdlp, v.ffmpeg, v.checked) = (Some("2026.11.20".into()), Some("7.1".into()), true);
+        }
+        if d != Demo::Empty {
+            self.demo_queue();
+        }
+        match d {
+            Demo::Queue | Demo::Empty => {}
+            Demo::Format | Demo::Quality => self.demo_popup = Some(d),
+            Demo::Settings => self.settings_ui.open_at(&self.settings, Tab::Basic),
+            Demo::SettingsAdvanced => self.settings_ui.open_at(&self.settings, Tab::Advanced),
+            Demo::Cookies => {
+                self.settings_ui.open_at(&self.settings, Tab::Advanced);
+                self.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
+            }
+            Demo::Playlist => {
+                let mut dlg = playlist_ui::Dialog::new("https://www.youtube.com/watch?v=demo1&list=PLdemo".into(), self.choice);
+                for i in 1..=12 {
+                    let (title, url) = (format!("Aula {i} · Ownership, borrowing e lifetimes na prática"), format!("demo{i}"));
+                    dlg.push(playlist::ProbeLine::Entry(playlist::Entry { title, url, duration: Some(754), available: i != 4 }));
+                }
+                dlg.push(playlist::ProbeLine::Title("Curso de Rust".into()));
+                dlg.finish(true, None);
+                self.playlist = Some(dlg);
+            }
+            Demo::Offline => {
+                for j in self.queue.jobs.iter_mut().filter(|j| j.status == Status::Downloading) {
+                    j.status = Status::WaitingNetwork;
+                }
+            }
+            Demo::Close => self.confirm_close = true,
+        }
     }
 
     fn demo_queue(&mut self) {
@@ -195,6 +213,9 @@ impl App {
     }
 
     fn start_probe(&mut self) {
+        if self.demo {
+            return;
+        }
         let Some(d) = &mut self.playlist else { return };
         if let Some(pid) = self.probe_pid.take() {
             runner::kill_tree(pid);
@@ -276,6 +297,9 @@ impl App {
     }
 
     fn start_jobs(&mut self, ctx: &egui::Context) {
+        if self.demo {
+            return;
+        }
         for id in self.queue.start_next(self.settings.concurrency as usize) {
             let Some(j) = self.queue.get(id) else { continue };
             let args = ytdlp::download_args(&DownloadArgs {
@@ -325,7 +349,7 @@ impl App {
             open_path(&self.settings.dest);
         }
         self.was_busy = c.busy();
-        if self.last_network_retry.elapsed() >= NETWORK_RETRY {
+        if !self.demo && self.last_network_retry.elapsed() >= NETWORK_RETRY {
             self.last_network_retry = Instant::now();
             self.queue.requeue_network();
         }
@@ -402,6 +426,9 @@ impl App {
 
     /// `yt-dlp -U` works for the standalone build we ship; package-manager installs explain how to update instead.
     fn update_ytdlp(&self) {
+        if self.demo {
+            return;
+        }
         let (yt, versions, ctx) = (self.ytdlp.clone(), self.versions.clone(), self.ctx.clone());
         versions.lock().unwrap().updating = true;
         std::thread::spawn(move || {
@@ -539,15 +566,15 @@ impl App {
         }
     }
 
-    fn open_debug_popup(&mut self, ui: &egui::Ui, which: &str, salt: impl std::hash::Hash + std::fmt::Debug) {
-        if self.debug_popup.as_deref() == Some(which) {
-            self.debug_popup = None;
+    fn open_demo_popup(&mut self, ui: &egui::Ui, which: Demo, salt: impl std::hash::Hash + std::fmt::Debug) {
+        if self.demo_popup == Some(which) {
+            self.demo_popup = None;
             egui::Popup::open_id(ui.ctx(), ui.make_persistent_id(egui::IdSalt::new(salt)).with("popup"));
         }
     }
 
     fn format_box(&mut self, ui: &mut egui::Ui, width: f32) {
-        self.open_debug_popup(ui, "fmt", "fmt");
+        self.open_demo_popup(ui, Demo::Format, "fmt");
         let mut pick = None;
         let mut unfav = None;
         let current = self.choice;
@@ -604,7 +631,7 @@ impl App {
     fn quality_box(&mut self, ui: &mut egui::Ui, width: f32) {
         let mut pick = None;
         let current = self.choice;
-        self.open_debug_popup(ui, "quality", ("quality", current.container));
+        self.open_demo_popup(ui, Demo::Quality, ("quality", current.container));
         egui::ComboBox::from_id_salt(("quality", current.container))
             .width(width - 2.0 * ui.spacing().button_padding.x)
             .selected_text(current.quality_label())
