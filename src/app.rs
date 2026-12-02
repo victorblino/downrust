@@ -533,7 +533,7 @@ impl App {
             });
         });
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
-        let f = (total > 0).then(|| done as f32 / total as f32).unwrap_or(0.0);
+        let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
         let all_done = c.active + c.queued + c.paused + c.waiting_network == 0 && c.done > 0;
         widgets::bar(ui, rect, Some(f), if all_done { SUCCESS } else { PRIMARY });
     }

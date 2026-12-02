@@ -366,7 +366,7 @@ mod tests {
     fn events_drive_status() {
         let mut q = q(1);
         q.start_next(1);
-        q.log_line(1, "META|Youtube|1000|TÃ­tulo");
+        q.log_line(1, "META|Youtube|1000|Título");
         assert_eq!(q.get(1).unwrap().status, Status::Downloading);
         q.log_line(1, "DR|500|1000|NA|100.0|5");
         assert_eq!(q.get(1).unwrap().fraction(), Some(0.5));
@@ -376,7 +376,7 @@ mod tests {
         q.finish(1, true);
         let j = q.get(1).unwrap();
         assert_eq!(j.status, Status::Done);
-        assert_eq!(j.display_title(), "TÃ­tulo");
+        assert_eq!(j.display_title(), "Título");
         assert_eq!(j.log.len(), 4);
     }
 

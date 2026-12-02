@@ -32,10 +32,9 @@ pub fn domain(m: &Mirrors, s: Site) -> &str {
 
 /// Same link on the mirror's host, keeping a `www.` the original had.
 pub fn rewrite(url: &str, mirror: &str) -> Option<String> {
-    let (scheme, rest) = url.split_once("://")?;
+    let (_, rest) = url.split_once("://")?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let www = if rest[..end].starts_with("www.") { "www." } else { "" };
-    let _ = scheme;
     Some(format!("https://{www}{mirror}{}", &rest[end..]))
 }
 
@@ -123,13 +122,12 @@ pub fn resolve(url: &str, mirrors: &Mirrors) -> Result<Media, String> {
         .build()
         .into();
 
-    if s == Site::Twitter && has_fx_api(&mirror) {
-        if let Some(id) = tweet_id(url) {
+    if s == Site::Twitter && has_fx_api(&mirror)
+        && let Some(id) = tweet_id(url) {
             let mut r = agent.get(&format!("https://api.{mirror}/status/{id}")).call().map_err(|e| e.to_string())?;
             let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
             return parse_fx_json(&body).ok_or_else(|| format!("{mirror}: nenhum vídeo nesse post"));
         }
-    }
 
     let target = rewrite(url, &mirror).ok_or("Link inválido.")?;
     let mut r = agent.get(&target).call().map_err(|e| format!("{mirror}: {e}"))?;

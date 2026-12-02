@@ -64,12 +64,11 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
     v.push("-P".into());
     let dest = a.subdir.map_or(a.settings.dest.clone(), |d| a.settings.dest.join(d));
     v.push(dest.display().to_string());
-    if a.use_cookies {
-        if let Some(b) = a.settings.cookies {
+    if a.use_cookies
+        && let Some(b) = a.settings.cookies {
             v.push("--cookies-from-browser".into());
             v.push(b.ytdlp_name().into());
         }
-    }
     v.extend(a.preset.args());
     if let Some(n) = a.name {
         let last = v.len() - 1;

@@ -216,11 +216,10 @@ fn detail(ui: &mut Ui, j: &Job, show_log: bool, actions: &mut Vec<Action>) {
                             actions.push(Action::UseCookies(j.id));
                         }
                     }
-                    Status::Failed(ErrorKind::Disk) => {
-                        if widgets::button(ui, "Trocar pasta…").clicked() {
+                    Status::Failed(ErrorKind::Disk)
+                        if widgets::button(ui, "Trocar pasta…").clicked() => {
                             actions.push(Action::ChangeFolder);
                         }
-                    }
                     _ => {}
                 }
                 if widgets::button(ui, "Tentar de novo").clicked() {
