@@ -1,0 +1,20 @@
+[package]
+name = "downrust"
+version = "0.1.0"
+edition = "2024"
+description = "Native desktop video downloader (egui + yt-dlp + ffmpeg)"
+license = "MIT"
+repository = "https://github.com/victorblino/downrust"
+
+[dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "persistence"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
