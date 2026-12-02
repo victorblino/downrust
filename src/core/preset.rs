@@ -161,6 +161,24 @@ pub fn validate(candidate: &Preset, all: &[Preset], editing: Option<usize>) -> R
     Ok(())
 }
 
+pub const HEIGHTS: [Option<u32>; 7] = [None, Some(2160), Some(1440), Some(1080), Some(720), Some(480), Some(360)];
+pub const BITRATES: [Option<u32>; 5] = [None, Some(320), Some(256), Some(192), Some(128)];
+
+/// Removes preset `idx`, keeping `default` pointing at the same preset. Returns the new default index.
+pub fn remove(presets: &mut Vec<Preset>, default: usize, idx: usize) -> Result<usize, &'static str> {
+    if presets.len() <= 1 {
+        return Err("Precisa sobrar pelo menos um preset.");
+    }
+    if idx == default {
+        return Err("O preset padrão não pode ser excluído; escolha outro padrão antes.");
+    }
+    if idx >= presets.len() {
+        return Err("Preset não encontrado.");
+    }
+    presets.remove(idx);
+    Ok(if idx < default { default - 1 } else { default })
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum TemplateError {
     Empty,
@@ -264,6 +282,17 @@ mod tests {
         assert_eq!(preview("%(title", &m), Err(TemplateError::Unclosed));
         assert_eq!(preview("%(titel)s", &m), Err(TemplateError::Unknown("titel".into())));
         assert_eq!(preview("  ", &m), Err(TemplateError::Empty));
+    }
+
+    #[test]
+    fn remove_keeps_default_and_one_preset() {
+        let mut all = Preset::defaults();
+        assert!(remove(&mut all, 2, 2).is_err());
+        assert_eq!(remove(&mut all, 2, 0), Ok(1));
+        assert_eq!(all[1].name, "MP3 320");
+        assert_eq!(remove(&mut all, 1, 2), Ok(1));
+        assert_eq!(remove(&mut all, 1, 0), Ok(0));
+        assert!(remove(&mut all, 0, 0).is_err(), "last preset stays");
     }
 
     #[test]

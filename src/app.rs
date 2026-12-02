@@ -4,6 +4,7 @@ use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::theme::{self, *};
+use crate::ui::presets;
 use crate::ui::queue_table::{self, Action};
 use crate::ui::widgets::{self, muted, small};
 use eframe::egui::{self, RichText, Vec2};
@@ -44,6 +45,7 @@ pub struct App {
     selected: Option<JobId>,
     show_log: bool,
     pub(crate) open: Option<Section>,
+    presets_ui: presets::Editor,
     last_network_retry: Instant,
 }
 
@@ -68,9 +70,16 @@ impl App {
             versions: Arc::default(),
             selected: None,
             show_log: false,
-            open: None,
+            open: debug_open_section(),
+            presets_ui: presets::Editor::default(),
             last_network_retry: Instant::now(),
         };
+        if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("presets-edit") {
+            app.presets_ui.edit(2, &app.settings);
+            if let Some(d) = app.presets_ui.draft_mut() {
+                d.name = "MP4 melhor".into();
+            }
+        }
         app.load_versions(cc.egui_ctx.clone());
         // `downrust <url>...` (or "Open with") queues the links right away.
         for arg in std::env::args().skip(1) {
@@ -335,6 +344,26 @@ impl App {
         widgets::bar(ui, rect, Some(f), if all_done { SUCCESS } else { PRIMARY });
     }
 
+    fn sections(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let n = self.settings.presets.len();
+        if widgets::section_strip(ui, "Presets", &n.to_string(), self.open == Some(Section::Presets)) {
+            self.toggle(Section::Presets);
+        }
+        if self.open == Some(Section::Presets) {
+            egui::ScrollArea::vertical().id_salt("presets-scroll").max_height((ui.available_height() - 110.0).max(120.0)).show(ui, |ui| {
+                if self.presets_ui.show(ui, &mut self.settings) {
+                    self.save_settings();
+                }
+            });
+        }
+        ui.spacing_mut().item_spacing.y = 6.0;
+    }
+
+    fn toggle(&mut self, s: Section) {
+        self.open = if self.open == Some(s) { None } else { Some(s) };
+    }
+
     fn queue_view(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add_space(GUTTER);
@@ -404,9 +433,22 @@ impl eframe::App for App {
             .show(ui, |ui| self.footer(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| {
             ui.painter().rect_filled(ui.max_rect(), 0.0, SURFACE);
+            self.sections(ui);
             ui.add_space(4.0);
             self.queue_view(ui);
         });
+    }
+}
+
+/// Debug builds can start with a section open (`DOWNRUST_OPEN=presets`) for screenshots.
+fn debug_open_section() -> Option<Section> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    match std::env::var("DOWNRUST_OPEN").ok()?.as_str() {
+        "presets" | "presets-edit" => Some(Section::Presets),
+        "settings" => Some(Section::Settings),
+        _ => None,
     }
 }
 
