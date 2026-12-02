@@ -119,6 +119,21 @@ impl Settings {
         }
     }
 
+    pub fn allow_cookies(&mut self, b: Browser, now_unix: u64) {
+        self.cookies = Some(b);
+        self.cookies_allowed_at = Some(now_unix);
+    }
+
+    pub fn revoke_cookies(&mut self) {
+        self.cookies = None;
+        self.cookies_allowed_at = None;
+    }
+
+    /// Switching to another browser after consent keeps the consent; the first one needs it.
+    pub fn needs_cookie_consent(&self) -> bool {
+        self.cookies_allowed_at.is_none()
+    }
+
     /// Returns why `dest` can't be written to, if it can't.
     pub fn check_dest(&self) -> Result<(), String> {
         let d = &self.dest;
@@ -158,6 +173,17 @@ mod tests {
         let path = dir.path().join("settings.json");
         std::fs::write(&path, r#"{"cookies": "Firefox"}"#).unwrap();
         assert_eq!(Settings::load(&path).cookies, None);
+    }
+
+    #[test]
+    fn consent_lifecycle() {
+        let mut s = Settings::default();
+        assert!(s.needs_cookie_consent());
+        s.allow_cookies(Browser::Firefox, 1_796_083_200);
+        assert_eq!(s.cookies, Some(Browser::Firefox));
+        assert!(!s.needs_cookie_consent());
+        s.revoke_cookies();
+        assert_eq!((s.cookies, s.cookies_allowed_at), (None, None));
     }
 
     #[test]

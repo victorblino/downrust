@@ -4,7 +4,7 @@ use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::theme::{self, *};
-use crate::ui::presets;
+use crate::ui::{presets, settings as settings_ui};
 use crate::ui::queue_table::{self, Action};
 use crate::ui::widgets::{self, muted, small};
 use eframe::egui::{self, RichText, Vec2};
@@ -46,6 +46,7 @@ pub struct App {
     show_log: bool,
     pub(crate) open: Option<Section>,
     presets_ui: presets::Editor,
+    settings_ui: settings_ui::Panel,
     last_network_retry: Instant,
 }
 
@@ -72,6 +73,7 @@ impl App {
             show_log: false,
             open: debug_open_section(),
             presets_ui: presets::Editor::default(),
+            settings_ui: settings_ui::Panel::default(),
             last_network_retry: Instant::now(),
         };
         if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("presets-edit") {
@@ -79,6 +81,9 @@ impl App {
             if let Some(d) = app.presets_ui.draft_mut() {
                 d.name = "MP4 melhor".into();
             }
+        }
+        if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("settings-consent") {
+            app.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
         }
         app.load_versions(cc.egui_ctx.clone());
         // `downrust <url>...` (or "Open with") queues the links right away.
@@ -357,6 +362,20 @@ impl App {
                 }
             });
         }
+        widgets::divider(ui);
+        let open = self.open == Some(Section::Settings);
+        if widgets::section_strip(ui, "Configurações", &settings_ui::summary(&self.settings), open) {
+            self.toggle(Section::Settings);
+        }
+        if self.open == Some(Section::Settings) {
+            let (changed, req) = self.settings_ui.show(ui, &mut self.settings);
+            if changed {
+                self.save_settings();
+            }
+            if let Some(settings_ui::Request::PickFolder) = req {
+                self.pick_folder();
+            }
+        }
         ui.spacing_mut().item_spacing.y = 6.0;
     }
 
@@ -447,7 +466,7 @@ fn debug_open_section() -> Option<Section> {
     }
     match std::env::var("DOWNRUST_OPEN").ok()?.as_str() {
         "presets" | "presets-edit" => Some(Section::Presets),
-        "settings" => Some(Section::Settings),
+        "settings" | "settings-consent" => Some(Section::Settings),
         _ => None,
     }
 }
