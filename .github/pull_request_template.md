@@ -29,7 +29,7 @@ Then take the screenshot with your usual tool and drag it here.
 - [ ] `cargo fmt --check`
 - [ ] `cargo clippy --all-targets -- -D warnings`
 - [ ] `cargo test`
-- [ ] Live tests (`cargo test -- --ignored`), when touching yt-dlp or ffmpeg handling
+- [ ] Live tests (`cargo test -- --include-ignored`), when touching yt-dlp or ffmpeg handling
 - [ ] Added or updated tests for this change
 - [ ] Ran the app and tried it by hand: <!-- what you did -->
 

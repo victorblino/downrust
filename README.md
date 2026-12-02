@@ -43,7 +43,7 @@ downrust looks for `yt-dlp` and `ffmpeg` in a `bin/` folder next to the executab
 ./scripts/fetch-bins.ps1 -Dest target/debug/bin # for cargo run
 ```
 
-You can also pass links on the command line: `downrust <url> [<url>...]`.
+You can also pass links on the command line: `downrust <url> [<url>...]`. `downrust --demo <state>` opens a ready-made screen for screenshots; see [CONTRIBUTING.md](CONTRIBUTING.md#screenshots-with-demo-mode).
 
 On Linux, eframe needs a few system libraries (see `scripts/linux-deps.sh`).
 
@@ -62,16 +62,21 @@ CI runs fmt, clippy and the tests on Windows, Linux and macOS for every push and
 
 ```
 src/
-  main.rs        window setup
+  main.rs        window setup and command line
+  demo.rs        --demo states
   app.rs         app state and wiring
   theme.rs       design tokens mapped to egui
   core/          no UI: presets, settings, queue, yt-dlp args/parsing, playlists, mirrors, process runner
-  ui/            egui pieces: queue table, presets, settings, playlist and other dialogs
+  ui/            egui pieces: queue table, settings modal, playlist and other dialogs
 tests/           live integration tests (ignored by default)
 scripts/         bundled binaries, Linux build deps, release notes
-.github/         CI, release and Dependabot config
+.github/         CI, release, PR title check, issue and PR templates, Dependabot
 design/          tokens and HTML mockups of every screen
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Design
 
