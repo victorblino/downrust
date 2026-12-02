@@ -96,6 +96,13 @@ pub struct Counts {
     pub waiting_network: usize,
 }
 
+impl Counts {
+    /// Closing now would lose work: something is downloading or waiting its turn.
+    pub fn busy(&self) -> bool {
+        self.active + self.queued > 0
+    }
+}
+
 #[derive(Default)]
 pub struct Queue {
     pub jobs: Vec<Job>,
@@ -450,6 +457,8 @@ mod tests {
         assert_eq!(q.get(1).unwrap().status, Status::Paused, "killing a paused job is not a failure");
         let c = q.counts();
         assert_eq!((c.active, c.paused, c.queued), (1, 1, 2));
+        assert!(c.busy());
+        assert!(!Counts { paused: 3, done: 2, failed: 1, ..Default::default() }.busy());
         q.requeue(1);
         assert_eq!(q.start_next(2), vec![1]);
         q.requeue(1);

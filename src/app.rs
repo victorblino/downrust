@@ -29,6 +29,9 @@ struct Versions {
     ytdlp: Option<String>,
     ffmpeg: Option<String>,
     outdated: bool,
+    updating: bool,
+    /// Result of the last `yt-dlp -U`: (message, ok).
+    update_msg: Option<(String, bool)>,
 }
 
 pub struct App {
@@ -60,6 +63,8 @@ pub struct App {
     mirror_rx: Receiver<(JobId, Result<mirror::Media, String>)>,
     ctx: egui::Context,
     last_network_retry: Instant,
+    confirm_close: bool,
+    allow_close: bool,
 }
 
 impl App {
@@ -98,6 +103,8 @@ impl App {
             mirror_rx,
             ctx: cc.egui_ctx.clone(),
             last_network_retry: Instant::now(),
+            confirm_close: false,
+            allow_close: false,
         };
         if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("presets-edit") {
             app.presets_ui.edit(2, &app.settings);
@@ -351,6 +358,67 @@ impl App {
         }
     }
 
+    /// `yt-dlp -U` works for the standalone build we ship; package-manager installs explain how to update instead.
+    fn update_ytdlp(&self) {
+        let (yt, versions, ctx) = (self.ytdlp.clone(), self.versions.clone(), self.ctx.clone());
+        versions.lock().unwrap().updating = true;
+        std::thread::spawn(move || {
+            let out = runner::output(&yt, &["-U", "--encoding", "utf-8"]);
+            let text = out.as_ref().map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))).unwrap_or_default();
+            let ok = out.as_ref().is_some_and(|o| o.status.success()) && !text.contains("ERROR");
+            let version = runner::output(&yt, &["--version"]).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+            let mut v = versions.lock().unwrap();
+            v.updating = false;
+            if ok {
+                v.outdated = false;
+                v.ytdlp = version.or(v.ytdlp.take());
+                v.update_msg = Some(("yt-dlp atualizado.".into(), true));
+            } else {
+                let reason = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("não foi possível rodar o yt-dlp").trim().to_string();
+                v.update_msg = Some((format!("Não foi possível atualizar: {reason}"), false));
+            }
+            ctx.request_repaint();
+        });
+    }
+
+    fn close_guard(&mut self, ctx: &egui::Context) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
+            if self.queue.counts().busy() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.confirm_close = true;
+            } else {
+                self.allow_close = true;
+            }
+        }
+        if self.confirm_close {
+            let c = self.queue.counts();
+            let title = match c.active { 1 => "Fechar com 1 download em andamento?".to_string(), n => format!("Fechar com {n} downloads em andamento?") };
+            let choice = crate::ui::dialogs::modal(ctx, "close", 480.0, &title, "Continuar baixando", Some(("Fechar e cancelar", true, true)), |ui| {
+                let queued = if c.queued > 0 { format!(" e os {} da fila", c.queued) } else { String::new() };
+                ui.add(egui::Label::new(muted(format!(
+                    "Os downloads em andamento{queued} serão cancelados. Os arquivos parciais ficam na pasta e são retomados quando você baixar o mesmo link de novo."
+                ))).wrap());
+            });
+            match choice {
+                crate::ui::dialogs::Choice::Confirm => {
+                    self.confirm_close = false;
+                    self.allow_close = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                crate::ui::dialogs::Choice::Cancel => self.confirm_close = false,
+                crate::ui::dialogs::Choice::None => {}
+            }
+        }
+        if self.allow_close {
+            for (_, pid) in self.pids.drain() {
+                runner::kill_tree(pid);
+            }
+            if let Some(pid) = self.probe_pid.take() {
+                runner::kill_tree(pid);
+            }
+        }
+    }
+
     fn header(&mut self, ui: &mut egui::Ui) {
         let v = self.versions.lock().unwrap().clone();
         ui.horizontal(|ui| {
@@ -372,10 +440,19 @@ impl App {
                     (format!("{yt} · {ff}"), INFO)
                 };
                 ui.label(small(line).color(color));
+                if let Some((msg, ok)) = &v.update_msg {
+                    ui.label(small(msg).color(if *ok { SUCCESS } else { DANGER }));
+                }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::ghost(ui, "Abrir pasta").clicked() {
                     open_path(&self.settings.dest);
+                }
+                if v.updating {
+                    widgets::spinner(ui);
+                    ui.label(small("Atualizando yt-dlp…").color(TEXT_MUTED));
+                } else if v.outdated && widgets::button(ui, "Atualizar yt-dlp").clicked() {
+                    self.update_ytdlp();
                 }
             });
         });
@@ -537,6 +614,7 @@ impl eframe::App for App {
         self.run_mirrors();
         self.start_jobs(&ctx);
         self.playlist_dialog(&ctx);
+        self.close_guard(&ctx);
         if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
