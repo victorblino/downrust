@@ -2,6 +2,7 @@
 
 use super::preset::Preset;
 use super::ytdlp::{self, ErrorKind, Event};
+use crate::i18n as t;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -189,7 +190,7 @@ impl Queue {
             }
             return;
         }
-        let msg = j.error.get_or_insert_with(|| "ERROR: o yt-dlp terminou sem concluir".into());
+        let msg = j.error.get_or_insert_with(|| t::ytdlp_ended_early().into());
         j.status = match ytdlp::classify(msg) {
             ErrorKind::Network => Status::WaitingNetwork,
             k => Status::Failed(k),
@@ -228,7 +229,7 @@ impl Queue {
             Err(e) => {
                 j.status = Status::Failed(k);
                 let orig = j.error.take().unwrap_or_default();
-                j.error = Some(format!("{orig}\nEspelho: {e}"));
+                j.error = Some(format!("{orig}\n{}: {e}", t::mirror()));
             }
         }
     }

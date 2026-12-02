@@ -60,7 +60,7 @@ To capture the old version for "before", check out `main` and run the same state
 - Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org): `feat(ui): add dark mode`, `fix: handle empty playlists`. A check enforces this on the title.
 - Pull requests are squash-merged, so the title becomes the commit on `main` and a line in the release notes. Write it for someone reading the changelog.
 - Keep one change per pull request.
-- UI text is in Brazilian Portuguese. Code, comments and docs are in English.
+- UI text lives in `src/i18n/table.rs`, one row per text with its English, Spanish and Brazilian Portuguese versions; a new text needs all three. Code, comments and docs are in English.
 - Design decisions are recorded in [DESIGN.md](DESIGN.md); update it when you change one.
 
 Using an AI assistant is fine. Mention it in the pull request if you like, and make sure you understand and have tested every line you submit.

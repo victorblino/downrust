@@ -5,6 +5,7 @@ use super::widgets::{self, small};
 use crate::core::format;
 use crate::core::queue::{Job, JobId, Queue, Status};
 use crate::core::ytdlp::{self, ErrorKind};
+use crate::i18n as t;
 use crate::theme::*;
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Ui, Vec2, pos2};
 use std::time::Instant;
@@ -53,25 +54,25 @@ pub struct StatusView {
 pub fn status_view(j: &Job, now: Instant) -> StatusView {
     let v = |text, color, sub: Option<String>, spinner| StatusView { text, color, sub, spinner };
     match j.status {
-        Status::Queued => v("Na fila", TEXT_MUTED, None, false),
-        Status::Reading => v("Lendo…", TEXT_MUTED, None, true),
-        Status::Downloading if j.stalled(now) => v("Sem progresso 10 s", WARN, Some("0 B/s".into()), false),
+        Status::Queued => v(t::st_queued(), TEXT_MUTED, None, false),
+        Status::Reading => v(t::st_reading(), TEXT_MUTED, None, true),
+        Status::Downloading if j.stalled(now) => v(t::st_stalled(), WARN, Some("0 B/s".into()), false),
         Status::Downloading => {
             let sub = match (j.speed, j.eta) {
                 (Some(s), Some(e)) => Some(format!("{} · {}", format::speed(s), format::duration(e))),
                 (Some(s), None) => Some(format::speed(s)),
                 _ => None,
             };
-            v("Baixando", PRIMARY, sub, false)
+            v(t::st_downloading(), PRIMARY, sub, false)
         }
-        Status::Converting => v("Convertendo", PRIMARY, None, true),
-        Status::Paused => v("Pausado", TEXT_MUTED, None, false),
-        Status::Done => v("Concluído", SUCCESS, j.via.as_ref().map(|m| format!("via {m}")), false),
-        Status::AlreadyHad => v("Já baixado", TEXT_MUTED, None, false),
-        Status::WaitingNetwork => v("Aguardando rede", WARN, None, false),
-        Status::Failed(ErrorKind::Disk) => v("Sem espaço", DANGER, None, false),
-        Status::TryingMirror(_) => v("Tentando espelho", PRIMARY, None, true),
-        Status::Failed(k) => v("Erro", DANGER, Some(ytdlp::reason(k).into()), false),
+        Status::Converting => v(t::st_converting(), PRIMARY, None, true),
+        Status::Paused => v(t::st_paused(), TEXT_MUTED, None, false),
+        Status::Done => v(t::st_done(), SUCCESS, j.via.as_ref().map(|m| format!("via {m}")), false),
+        Status::AlreadyHad => v(t::st_already_had(), TEXT_MUTED, None, false),
+        Status::WaitingNetwork => v(t::st_waiting_network(), WARN, None, false),
+        Status::Failed(ErrorKind::Disk) => v(t::no_space(), DANGER, None, false),
+        Status::TryingMirror(_) => v(t::st_trying_mirror(), PRIMARY, None, true),
+        Status::Failed(k) => v(t::st_error(), DANGER, Some(ytdlp::reason(k).into()), false),
     }
 }
 
@@ -79,17 +80,17 @@ pub fn status_view(j: &Job, now: Instant) -> StatusView {
 fn row_actions(j: &Job) -> Vec<(&'static str, &'static str, Action)> {
     let id = j.id;
     let lead = match j.status {
-        Status::Reading | Status::Downloading => Some((icons::PAUSE, "Pausar", Action::Pause(id))),
-        Status::Paused => Some((icons::PLAY, "Retomar", Action::Requeue(id))),
-        Status::Failed(_) | Status::WaitingNetwork => Some((icons::RETRY, "Tentar de novo", Action::Requeue(id))),
-        Status::AlreadyHad => Some((icons::RETRY, "Baixar de novo", Action::Redownload(id))),
-        Status::Done => Some((icons::FOLDER, "Mostrar na pasta", Action::OpenFile(id))),
+        Status::Reading | Status::Downloading => Some((icons::PAUSE, t::pause(), Action::Pause(id))),
+        Status::Paused => Some((icons::PLAY, t::resume(), Action::Requeue(id))),
+        Status::Failed(_) | Status::WaitingNetwork => Some((icons::RETRY, t::try_again(), Action::Requeue(id))),
+        Status::AlreadyHad => Some((icons::RETRY, t::download_again(), Action::Redownload(id))),
+        Status::Done => Some((icons::FOLDER, t::show_in_folder(), Action::OpenFile(id))),
         Status::Queued | Status::Converting | Status::TryingMirror(_) => None,
     };
     let tail = if j.status.is_running() || j.status == Status::Paused {
-        (icons::TRASH, "Cancelar e apagar o arquivo parcial", Action::Cancel(id))
+        (icons::TRASH, t::cancel_delete_partial(), Action::Cancel(id))
     } else {
-        (icons::TRASH, "Tirar da lista", Action::Remove(id))
+        (icons::TRASH, t::remove_from_list(), Action::Remove(id))
     };
     lead.into_iter().chain(std::iter::once(tail)).collect()
 }
@@ -98,7 +99,7 @@ pub fn header(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::hover());
     let cols = columns(rect);
     let p = ui.painter();
-    let names = ["Título", "Site", "Formato", "Tamanho", "Progresso", "Status", ""];
+    let names = [t::col_title(), t::col_site(), t::col_format(), t::col_size(), t::col_progress(), t::col_status(), ""];
     for (i, (r, n)) in cols.iter().zip(names).enumerate() {
         let (anchor, x) = if i == 3 {
             (Align2::RIGHT_CENTER, r.right() - PAD)
@@ -225,19 +226,19 @@ fn detail(ui: &mut Ui, j: &Job, show_log: bool, actions: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 match j.status {
                     Status::Failed(ErrorKind::Login) => {
-                        if widgets::button(ui, "Usar cookies do navegador…").clicked() {
+                        if widgets::button(ui, t::use_browser_cookies()).clicked() {
                             actions.push(Action::UseCookies(j.id));
                         }
                     }
-                    Status::Failed(ErrorKind::Disk) if widgets::button(ui, "Trocar pasta…").clicked() => {
+                    Status::Failed(ErrorKind::Disk) if widgets::button(ui, t::change_folder()).clicked() => {
                         actions.push(Action::ChangeFolder);
                     }
                     _ => {}
                 }
-                if widgets::button(ui, "Tentar de novo").clicked() {
+                if widgets::button(ui, t::try_again()).clicked() {
                     actions.push(Action::Requeue(j.id));
                 }
-                let label = if show_log { "Esconder log" } else { "Abrir log completo" };
+                let label = if show_log { t::hide_log() } else { t::open_full_log() };
                 if widgets::ghost(ui, label).clicked() {
                     actions.push(Action::ToggleLog(j.id));
                 }

@@ -1,21 +1,23 @@
 //! What kind of link the user pasted.
 
+use crate::i18n as t;
+
 /// Trims and checks that `s` looks like an http(s) link with a host.
 pub fn normalize(s: &str) -> Result<String, &'static str> {
     let s = s.trim();
     if s.is_empty() {
-        return Err("Cole um link primeiro.");
+        return Err(t::paste_link_first());
     }
     let with_scheme = if s.starts_with("http://") || s.starts_with("https://") {
         s.to_string()
     } else if !s.contains("://") && host(&format!("https://{s}")).is_some_and(|h| h.contains('.')) {
         format!("https://{s}")
     } else {
-        return Err("Isso não parece um link de vídeo.");
+        return Err(t::not_a_video_link());
     };
     match host(&with_scheme) {
         Some(h) if h.contains('.') && !h.contains(char::is_whitespace) => Ok(with_scheme),
-        _ => Err("Isso não parece um link de vídeo."),
+        _ => Err(t::not_a_video_link()),
     }
 }
 

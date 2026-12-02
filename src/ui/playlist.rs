@@ -1,10 +1,11 @@
-//! "Esse link é uma playlist" dialog: read the list, then queue all, some, or just the current video.
+//! t::link_is_playlist() dialog: read the list, then queue all, some, or just the current video.
 
 use super::dialogs::{self, Choice};
 use super::widgets::{self, small};
 use crate::core::format;
 use crate::core::playlist::{self, Playlist};
 use crate::core::preset::Preset;
+use crate::i18n as t;
 use crate::theme::*;
 use eframe::egui::{self, RichText, Ui};
 
@@ -59,7 +60,7 @@ impl Dialog {
         self.state = if ok && !self.playlist.entries.is_empty() {
             State::Ready
         } else {
-            State::Failed(last_error.unwrap_or_else(|| "A playlist veio vazia.".into()))
+            State::Failed(last_error.unwrap_or_else(|| t::playlist_empty().into()))
         };
     }
 
@@ -85,15 +86,15 @@ impl Dialog {
             State::Loading => {
                 let n = self.playlist.entries.len();
                 let c =
-                    dialogs::modal(ctx, "playlist", 560.0, "Esse link é uma playlist", "Cancelar", Some(("Baixar", false, false)), |ui| {
+                    dialogs::modal(ctx, "playlist", 560.0, t::link_is_playlist(), t::cancel(), Some((t::download(), false, false)), |ui| {
                         ui.horizontal(|ui| {
                             widgets::spinner(ui);
-                            ui.label(RichText::new("Lendo playlist…").color(PRIMARY));
+                            ui.label(RichText::new(t::reading_playlist()).color(PRIMARY));
                             if n > 0 {
-                                ui.label(RichText::new(format!("{n} vídeos encontrados até agora")).color(TEXT_MUTED));
+                                ui.label(RichText::new(t::videos_found(n)).color(TEXT_MUTED));
                             }
                         });
-                        ui.label(small("Playlists grandes podem levar alguns segundos.").color(TEXT_MUTED));
+                        ui.label(small(t::big_playlists_slow()).color(TEXT_MUTED));
                     });
                 (c == Choice::Cancel).then_some(Outcome::Cancel)
             }
@@ -102,11 +103,11 @@ impl Dialog {
                     ctx,
                     "playlist",
                     560.0,
-                    "Não foi possível ler a playlist",
-                    "Cancelar",
-                    Some(("Tentar de novo", true, false)),
+                    t::cant_read_playlist(),
+                    t::cancel(),
+                    Some((t::try_again(), true, false)),
                     |ui| {
-                        ui.label("Verifique a conexão e o link, e tente de novo.");
+                        ui.label(t::check_connection());
                         ui.add(egui::Label::new(small(err).color(TEXT_MUTED)).wrap());
                     },
                 );
@@ -124,9 +125,9 @@ impl Dialog {
     fn show_ready(&mut self, ctx: &egui::Context, preset_name: &str, dest: &str) -> Option<Outcome> {
         let avail = self.playlist.available().count();
         let label = match self.mode {
-            Mode::Pick => "Escolher…".to_string(),
-            Mode::Current => "Baixar 1 vídeo".to_string(),
-            Mode::All => format!("Baixar {avail} vídeos"),
+            Mode::Pick => t::choose_ellipsis().to_string(),
+            Mode::Current => t::download_one_video().to_string(),
+            Mode::All => t::download_n_videos(avail),
         };
         let current = playlist::current_video(&self.url).map(|id| {
             let title = self.playlist.entries.iter().find(|e| e.url.contains(id)).map(|e| e.title.clone());
@@ -134,24 +135,24 @@ impl Dialog {
         });
         let folder = playlist::folder_name(&self.playlist.title);
         let (pl, mode) = (&self.playlist, &mut self.mode);
-        let c = dialogs::modal(ctx, "playlist", 600.0, "Esse link é uma playlist", "Cancelar", Some((&label, avail > 0, false)), |ui| {
+        let c = dialogs::modal(ctx, "playlist", 600.0, t::link_is_playlist(), t::cancel(), Some((&label, avail > 0, false)), |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(&pl.title);
                 let dur = pl.total_duration();
                 let extra = if dur > 0 { format!(" · ~{}", format::duration(dur)) } else { String::new() };
-                ui.label(RichText::new(format!("· {} vídeos{extra}", pl.entries.len())).color(TEXT_MUTED));
+                ui.label(RichText::new(t::n_videos(pl.entries.len(), extra)).color(TEXT_MUTED));
             });
             let skipped = pl.unavailable_count();
             if skipped > 0 {
-                ui.label(small(format!("{skipped} vídeos privados ou removidos serão pulados.")).color(WARN));
+                ui.label(small(t::n_skipped(skipped)).color(WARN));
             }
-            ui.radio_value(mode, Mode::All, format!("Baixar todos os {avail} vídeos"));
-            ui.radio_value(mode, Mode::Pick, "Escolher vídeos…");
+            ui.radio_value(mode, Mode::All, t::download_all(avail));
+            ui.radio_value(mode, Mode::Pick, t::pick_videos_ellipsis());
             if let Some(v) = &current {
-                ui.radio_value(mode, Mode::Current, format!("Só este vídeo · {v}"));
+                ui.radio_value(mode, Mode::Current, t::only_this_video(v));
             }
             let place = if *mode == Mode::Current { dest.to_string() } else { format!("{dest}\\{folder}") };
-            ui.label(small(format!("Formato: {preset_name} · Salvar em {place}")).color(TEXT_MUTED));
+            ui.label(small(t::format_save_in(preset_name, place)).color(TEXT_MUTED));
         });
         match c {
             Choice::Confirm if self.mode == Mode::Pick => {
@@ -167,18 +168,18 @@ impl Dialog {
     fn show_pick(&mut self, ctx: &egui::Context) -> Option<Outcome> {
         let n = self.selected_count();
         let total = self.playlist.available().count();
-        let label = format!("Baixar {n} vídeos");
+        let label = t::download_n_videos(n);
         let (entries, selected) = (&self.playlist.entries, &mut self.selected);
-        let c = dialogs::modal(ctx, "playlist-pick", 600.0, "Escolher vídeos", "Voltar", Some((&label, n > 0, false)), |ui| {
+        let c = dialogs::modal(ctx, "playlist-pick", 600.0, t::pick_videos(), t::back(), Some((&label, n > 0, false)), |ui| {
             ui.horizontal(|ui| {
                 let mut all = n == total;
-                if ui.checkbox(&mut all, "Marcar todos").changed() {
+                if ui.checkbox(&mut all, t::select_all()).changed() {
                     for (s, e) in selected.iter_mut().zip(entries) {
                         *s = all && e.available;
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(small(format!("{n} de {total} selecionados")).color(TEXT_MUTED));
+                    ui.label(small(t::n_of_total_selected(n, total)).color(TEXT_MUTED));
                 });
             });
             egui::Frame::new()

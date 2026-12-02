@@ -1,5 +1,6 @@
 //! Self-update for release builds: find the latest GitHub release, swap the executable in place.
 
+use crate::i18n as t;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -84,22 +85,22 @@ pub fn install(r: &Release) -> Result<PathBuf, String> {
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let archive = tmp.join(file);
 
-    let mut resp = agent(600).get(&r.url).call().map_err(|e| format!("download falhou: {e}"))?;
+    let mut resp = agent(600).get(&r.url).call().map_err(t::download_failed)?;
     let mut body = resp.body_mut().with_config().limit(1 << 30).reader();
     let mut out = fs::File::create(&archive).map_err(|e| e.to_string())?;
-    std::io::copy(&mut body, &mut out).map_err(|e| format!("download falhou: {e}"))?;
+    std::io::copy(&mut body, &mut out).map_err(t::download_failed)?;
     drop(out);
 
     let member = format!("{folder}/downrust{}", std::env::consts::EXE_SUFFIX);
     let ok = super::runner::command(&tar()).arg("-xf").arg(&archive).arg("-C").arg(&tmp).arg(&member).status().is_ok_and(|s| s.success());
     let new = tmp.join(&member);
     if !ok || !new.is_file() {
-        return Err("não foi possível extrair o pacote".into());
+        return Err(t::cant_extract().into());
     }
 
     let old = old_path(&exe);
     let _ = fs::remove_file(&old);
-    fs::rename(&exe, &old).map_err(|e| format!("sem permissão na pasta do downrust ({e})"))?;
+    fs::rename(&exe, &old).map_err(t::no_permission)?;
     if let Err(e) = fs::copy(&new, &exe) {
         let _ = fs::rename(&old, &exe);
         return Err(e.to_string());

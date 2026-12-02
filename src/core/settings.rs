@@ -1,4 +1,5 @@
 use super::preset::{self, Codec, Container, Preset};
+use crate::i18n as t;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -58,8 +59,8 @@ impl SubMode {
     pub const ALL: [SubMode; 2] = [Self::Embed, Self::File];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Embed => "Embutir no vídeo",
-            Self::File => "Arquivo separado",
+            Self::Embed => t::sub_embed(),
+            Self::File => t::sub_file(),
         }
     }
 }
@@ -76,9 +77,9 @@ impl SponsorBlock {
     pub const ALL: [SponsorBlock; 3] = [Self::Off, Self::Mark, Self::Remove];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Off => "Desligado",
-            Self::Mark => "Marcar patrocínios como capítulos",
-            Self::Remove => "Cortar patrocínios do vídeo",
+            Self::Off => t::sb_off(),
+            Self::Mark => t::sb_mark(),
+            Self::Remove => t::sb_remove(),
         }
     }
 }
@@ -94,8 +95,8 @@ impl OnExists {
     pub const ALL: [OnExists; 2] = [Self::Skip, Self::Redownload];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Skip => "Pular e marcar \"Já baixado\"",
-            Self::Redownload => "Baixar de novo e substituir",
+            Self::Skip => t::exists_skip(),
+            Self::Redownload => t::exists_redownload(),
         }
     }
 }
@@ -153,13 +154,13 @@ impl Advanced {
         let r = self.rate_limit.trim();
         let num = r.strip_suffix(['K', 'M', 'G', 'k', 'm', 'g']).unwrap_or(r);
         let ok = r.is_empty() || num.parse::<f64>().is_ok_and(|n| n > 0.0);
-        (!ok).then(|| "Use um número com K, M ou G, como 5M ou 800K.".into())
+        (!ok).then(|| t::rate_limit_hint().into())
     }
 
     pub fn proxy_error(&self) -> Option<String> {
         let p = self.proxy.trim();
         let ok = p.is_empty() || p.split_once("://").is_some_and(|(s, h)| !s.is_empty() && !h.is_empty());
-        (!ok).then(|| "Use o formato esquema://host:porta, como socks5://127.0.0.1:1080.".into())
+        (!ok).then(|| t::proxy_hint().into())
     }
 
     pub fn is_valid(&self) -> bool {
@@ -239,6 +240,8 @@ pub struct Settings {
     pub on_exists: OnExists,
     pub open_when_done: bool,
     pub advanced: Advanced,
+    /// None follows the system language.
+    pub lang: Option<crate::i18n::Lang>,
 }
 
 impl Default for Settings {
@@ -256,6 +259,7 @@ impl Default for Settings {
             on_exists: OnExists::default(),
             open_when_done: false,
             advanced: Advanced::default(),
+            lang: None,
         }
     }
 }
@@ -320,12 +324,10 @@ impl Settings {
     pub fn check_dest(&self) -> Result<(), String> {
         let d = &self.dest;
         if !d.is_dir() && std::fs::create_dir_all(d).is_err() {
-            return Err(format!("Não é possível gravar em {} (a pasta não existe ou o disco não está conectado).", d.display()));
+            return Err(t::cant_write_missing(d.display()));
         }
         let probe = d.join(".downrust-write-test");
-        std::fs::write(&probe, b"")
-            .and_then(|_| std::fs::remove_file(&probe))
-            .map_err(|e| format!("Não é possível gravar em {}: {e}", d.display()))
+        std::fs::write(&probe, b"").and_then(|_| std::fs::remove_file(&probe)).map_err(|e| t::cant_write(d.display(), e))
     }
 }
 
