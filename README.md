@@ -17,6 +17,7 @@ Paste a link from YouTube, X/Twitter, Instagram, TikTok, Reddit, Twitch, SoundCl
 - Mirror fallback for X/Twitter, Instagram and TikTok (fxtwitter, kkinstagram, tnktok or your own domain) when yt-dlp can't fetch a post
 - Skips files you already have; clear inline errors with the action that fixes them
 - yt-dlp and ffmpeg ship with the app; yt-dlp can update itself from the header
+- downrust checks GitHub for a new release on start and can swap itself for it in place, then restart
 
 ## Download
 
@@ -66,7 +67,7 @@ src/
   demo.rs        --demo states
   app.rs         app state and wiring
   theme.rs       design tokens mapped to egui
-  core/          no UI: presets, settings, queue, yt-dlp args/parsing, playlists, mirrors, process runner
+  core/          no UI: presets, settings, queue, yt-dlp args/parsing, playlists, mirrors, process runner, self-update
   ui/            egui pieces: queue table, settings modal, playlist and other dialogs
 tests/           live integration tests (ignored by default)
 scripts/         bundled binaries, Linux build deps, release notes

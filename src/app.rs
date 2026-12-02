@@ -2,6 +2,7 @@ use crate::core::preset::{self, Container, Preset};
 use crate::core::queue::{JobId, Queue, Status};
 use crate::core::runner::{self, Msg};
 use crate::core::settings::Settings;
+use crate::core::update;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::core::{mirror, playlist};
@@ -28,8 +29,12 @@ struct Versions {
     checked: bool,
     outdated: bool,
     updating: bool,
-    /// Result of the last `yt-dlp -U`: (message, ok).
+    /// Result of the last `yt-dlp -U` or downrust update: (message, ok).
     update_msg: Option<(String, bool)>,
+    app_update: Option<update::Release>,
+    app_updating: bool,
+    /// The new executable is in place and started; this one should close.
+    restart: bool,
 }
 
 pub struct App {
@@ -182,10 +187,36 @@ impl App {
             let text = |o: std::process::Output| String::from_utf8_lossy(&o.stdout).trim().to_string();
             let y = runner::output(&yt, &["--version"]).filter(|o| o.status.success()).map(text);
             let f = runner::output(&ff, &["-version"]).and_then(|o| ytdlp::parse_ffmpeg_version(&text(o)));
-            let mut v = out.lock().unwrap();
-            v.ytdlp = y;
-            v.ffmpeg = f;
-            v.checked = true;
+            {
+                let mut v = out.lock().unwrap();
+                v.ytdlp = y;
+                v.ffmpeg = f;
+                v.checked = true;
+            }
+            ctx.request_repaint();
+            if !cfg!(debug_assertions) {
+                update::cleanup();
+                out.lock().unwrap().app_update = update::check();
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn update_app(&self, r: update::Release) {
+        if self.queue.counts().busy() {
+            self.versions.lock().unwrap().update_msg = Some(("Espere os downloads terminarem para atualizar o downrust.".into(), false));
+            return;
+        }
+        let (versions, ctx) = (self.versions.clone(), self.ctx.clone());
+        versions.lock().unwrap().app_updating = true;
+        std::thread::spawn(move || {
+            let result = update::install(&r).and_then(|exe| std::process::Command::new(exe).spawn().map_err(|e| e.to_string()));
+            let mut v = versions.lock().unwrap();
+            v.app_updating = false;
+            match result {
+                Ok(_) => v.restart = true,
+                Err(e) => v.update_msg = Some((format!("Não foi possível atualizar o downrust: {e}"), false)),
+            }
             ctx.request_repaint();
         });
     }
@@ -548,6 +579,14 @@ impl App {
                 } else if v.outdated && widgets::button(ui, "Atualizar yt-dlp").clicked() {
                     self.update_ytdlp();
                 }
+                if v.app_updating {
+                    widgets::spinner(ui);
+                    ui.label(small("Baixando o downrust novo…").color(TEXT_MUTED));
+                } else if let Some(r) = v.app_update
+                    && widgets::button(ui, format!("Atualizar para v{}", r.version)).clicked()
+                {
+                    self.update_app(r);
+                }
             });
         });
     }
@@ -799,6 +838,10 @@ impl eframe::App for App {
         self.start_jobs(&ctx);
         self.playlist_dialog(&ctx);
         self.settings_dialog(&ctx);
+        if self.versions.lock().unwrap().restart {
+            self.allow_close = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         self.close_guard(&ctx);
         if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {
             ctx.request_repaint_after(Duration::from_secs(1));

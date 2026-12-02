@@ -6,4 +6,5 @@ pub mod preset;
 pub mod queue;
 pub mod runner;
 pub mod settings;
+pub mod update;
 pub mod ytdlp;
