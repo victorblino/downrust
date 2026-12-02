@@ -86,3 +86,5 @@ The UI brief lives in [DESIGN.md](DESIGN.md); tokens and screen mockups are in [
 ## License
 
 MIT
+
+The icon is temporary: its gear is the Rust logo by the Rust Foundation ([rust-artwork](https://github.com/rust-lang/rust-artwork), CC-BY 4.0, modified) and its arrow is the `download` icon from [Octicons](https://github.com/primer/octicons) (MIT).
