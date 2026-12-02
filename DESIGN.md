@@ -50,6 +50,9 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 - 2026-12-01 — Boards drawn in design/screens.html (14 boards, ?b=N shows one).
 - 2026-12-01 — Mirror fallback for X/Instagram/TikTok (fxtwitter, kkinstagram, tnktok + custom domain), same domains as the user's Discord fix-embeds plugin — gets login-walled posts without cookies. Order: yt-dlp → mirror → cookies. Row shows "via <mirror>". Settings warn that mirrors are third parties that see the link.
 - 2026-12-01 — Screens approved by the user.
+- 2026-12-01 — Implemented in egui 0.38 (src/theme.rs mirrors design/tokens.css). Retry arrow is painted: no bundled font has a circular-arrow glyph.
+- 2026-12-01 — vxinstagram dropped from mirror options: it returned 404 for public posts in testing; fxtwitter (JSON API), kkinstagram (redirect) and tnktok (og:video) verified live.
+- 2026-12-01 — Links without https:// are accepted and completed; the error only says the text isn't a link — user asked not to force the scheme.
 
 ## Open questions
 - UI language: pt-BR only, or also English? (assumed pt-BR)
