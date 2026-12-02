@@ -173,8 +173,8 @@ pub fn star_button(ui: &mut Ui, on: bool, size: f32, tooltip: &str) -> Response 
 pub fn icon_button(ui: &mut Ui, icon: &str, text: &str, selected: bool) -> Response {
     let font = egui::FontId::proportional(TEXT_BODY);
     let galley = ui.painter().layout_no_wrap(text.to_string(), font.clone(), TEXT_MUTED);
-    let lead = if icon.is_empty() { 10.0 } else { 30.0 };
-    let size = Vec2::new(lead + galley.size().x + 10.0, CONTROL_H);
+    let lead = if icon.is_empty() { BUTTON_PAD_X } else { 30.0 };
+    let size = Vec2::new(lead + galley.size().x + BUTTON_PAD_X, CONTROL_H);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let fill = if resp.is_pointer_button_down_on() {
         Some(TINT_PRESSED)

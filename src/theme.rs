@@ -38,6 +38,10 @@ pub const TEXT_TITLE: f32 = 15.0;
 pub const TEXT_HEADING: f32 = 18.0;
 
 pub const GUTTER: f32 = 12.0;
+/// Text line inside modals and dialogs.
+pub const MODAL_PAD: f32 = 16.0;
+/// Horizontal padding of every button; a borderless button at an edge sits this far outside the text line.
+pub const BUTTON_PAD_X: f32 = 8.0;
 pub const CONTROL_H: f32 = 26.0;
 pub const ROW_H: f32 = 28.0;
 pub const RADIUS_SM: u8 = 2;
@@ -95,7 +99,7 @@ fn style(style: &mut egui::Style) {
 
     let s = &mut style.spacing;
     s.item_spacing = egui::vec2(8.0, 6.0);
-    s.button_padding = egui::vec2(8.0, 3.0);
+    s.button_padding = egui::vec2(BUTTON_PAD_X, 3.0);
     s.interact_size = egui::vec2(40.0, CONTROL_H);
     s.window_margin = egui::Margin::same(16);
     s.icon_width = 14.0;

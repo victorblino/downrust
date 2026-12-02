@@ -30,13 +30,13 @@ pub fn modal(
         .shadow(egui::Shadow { offset: [0, 12], blur: 32, spread: 0, color: egui::Color32::from_black_alpha(160) });
     let resp = egui::Modal::new(egui::Id::unique(id)).frame(frame).backdrop_color(egui::Color32::from_black_alpha(160)).show(ctx, |ui| {
         ui.set_width(width);
-        egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 16, top: 12, bottom: 12 }).show(ui, |ui| {
+        egui::Frame::new().inner_margin(egui::Margin { top: 12, bottom: 12, ..egui::Margin::same(MODAL_PAD as i8) }).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             ui.label(RichText::new(title).family(theme::strong()).size(TEXT_TITLE));
             body(ui);
         });
         widgets::divider(ui);
-        egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(MODAL_PAD as i8, 8)).show(ui, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some((label, enabled, danger)) = confirm {
                     let clicked = if danger {

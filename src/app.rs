@@ -114,6 +114,17 @@ impl App {
                     app.settings_ui.open_at(&app.settings, Tab::Advanced);
                     app.settings_ui.pending = Some(crate::core::settings::Browser::Firefox);
                 }
+                Ok("demo") => app.demo_queue(),
+                Ok("playlist") => {
+                    let mut d = playlist_ui::Dialog::new("https://www.youtube.com/watch?v=demo1&list=PLdemo".into(), app.choice);
+                    for i in 1..=12 {
+                        let (title, url) = (format!("Aula {i} · Ownership, borrowing e lifetimes na prática"), format!("demo{i}"));
+                        d.push(playlist::ProbeLine::Entry(playlist::Entry { title, url, duration: Some(754), available: i != 4 }));
+                    }
+                    d.push(playlist::ProbeLine::Title("Curso de Rust".into()));
+                    d.finish(true, None);
+                    app.playlist = Some(d);
+                }
                 _ => {}
             }
         }
@@ -124,6 +135,27 @@ impl App {
             app.submit();
         }
         app
+    }
+
+    fn demo_queue(&mut self) {
+        let long = "Soundgarden - Black Hole Sun (Official Music Video) [Remastered 4K 60fps] edição de 30 anos";
+        let jobs = [
+            (long, Status::Downloading, 20_000_000),
+            ("Black Hole Sun", Status::Done, 48_000_000),
+            ("Post do Instagram", Status::Failed(ErrorKind::Login), 0),
+            ("Aula 3 · Lifetimes", Status::Paused, 14_000_000),
+            ("Podcast ep. 12", Status::Converting, 48_000_000),
+        ];
+        for (title, status, done) in jobs {
+            let id = self.queue.add("https://www.youtube.com/watch?v=demo", &self.choice);
+            let j = self.queue.get_mut(id).unwrap();
+            (j.title, j.site, j.status, j.done, j.total) = (Some(title.into()), Some("youtube".into()), status, done, Some(48_000_000));
+            (j.speed, j.eta) = (Some(3_200_000.0), Some(42));
+            j.error = Some("ERROR: [instagram] login required: use --cookies-from-browser".into());
+            if matches!(status, Status::Failed(_)) {
+                self.selected = Some(id);
+            }
+        }
     }
 
     fn load_versions(&self, ctx: egui::Context) {
@@ -694,7 +726,7 @@ impl App {
             ui.label(small(self.queue.jobs.len().to_string()).color(TEXT_MUTED));
             if self.queue.counts().done > 0 {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_space(GUTTER);
+                    ui.add_space(GUTTER - BUTTON_PAD_X);
                     if widgets::ghost(ui, "Limpar concluídos").clicked() {
                         self.queue.clear_finished();
                     }
@@ -744,7 +776,12 @@ impl eframe::App for App {
             });
         }
         egui::Panel::top("top")
-            .frame(egui::Frame::new().fill(SURFACE).inner_margin(egui::Margin { top: 12, bottom: 8, ..pad }))
+            .frame(egui::Frame::new().fill(SURFACE).inner_margin(egui::Margin {
+                top: 12,
+                bottom: 8,
+                right: (GUTTER - BUTTON_PAD_X) as i8,
+                ..pad
+            }))
             .show_separator_line(false)
             .show(ui, |ui| self.header(ui));
         egui::Panel::top("url")

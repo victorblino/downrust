@@ -13,6 +13,9 @@ const WIDTH: f32 = 760.0;
 const HEIGHT: f32 = 600.0;
 const LABEL_W: f32 = 200.0;
 const COMBO_W: f32 = 150.0;
+const PAD: i8 = MODAL_PAD as i8;
+/// Fits the longest mirror domain, so the custom-domain fields after the combos share one edge.
+const MIRROR_COMBO_W: f32 = 160.0;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Tab {
@@ -62,7 +65,8 @@ impl Modal {
             .show(ctx, |ui| {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 12, top: 10, bottom: 8 }).show(ui, |ui| {
+                // The × glyph sits 6px inside its icon box; this puts its ink on the body's trailing line.
+                egui::Frame::new().inner_margin(egui::Margin { left: PAD, right: PAD - 6, top: 10, bottom: 8 }).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Configurações").family(theme::strong()).size(TEXT_TITLE));
                         ui.add_space(12.0);
@@ -84,8 +88,8 @@ impl Modal {
                     .max_height(body_h)
                     .min_scrolled_height(body_h)
                     .show(ui, |ui| {
-                        egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 14 }).show(ui, |ui| {
-                            ui.set_width(WIDTH - 32.0);
+                        egui::Frame::new().inner_margin(egui::Margin { left: PAD, right: PAD, top: 6, bottom: 14 }).show(ui, |ui| {
+                            ui.set_width(WIDTH - 2.0 * MODAL_PAD);
                             ui.set_min_height(body_h - 20.0);
                             ui.spacing_mut().item_spacing.y = 8.0;
                             match self.tab {
@@ -95,21 +99,24 @@ impl Modal {
                         });
                     });
                 widgets::divider(ui);
-                egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if widgets::ghost(ui, "Restaurar padrões").clicked() {
-                            self.confirm_reset = true;
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::primary(ui, "Salvar", 0.0, valid).clicked() {
-                                save = true;
+                egui::Frame::new().inner_margin(egui::Margin { left: PAD - BUTTON_PAD_X as i8, right: PAD, top: 8, bottom: 8 }).show(
+                    ui,
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            if widgets::ghost(ui, "Restaurar padrões").clicked() {
+                                self.confirm_reset = true;
                             }
-                            if widgets::ghost(ui, "Cancelar").clicked() {
-                                close = true;
-                            }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if widgets::primary(ui, "Salvar", 0.0, valid).clicked() {
+                                    save = true;
+                                }
+                                if widgets::ghost(ui, "Cancelar").clicked() {
+                                    close = true;
+                                }
+                            });
                         });
-                    });
-                });
+                    },
+                );
             });
         if resp.should_close() && self.pending.is_none() && !self.confirm_discard && !self.confirm_reset {
             close = true;
@@ -176,21 +183,26 @@ impl Modal {
         let d = &mut self.draft;
         let dest_err = d.check_dest().err();
         row(ui, "Pasta padrão", |ui| {
-            let border = if dest_err.is_some() { DANGER } else { BORDER };
-            egui::Frame::new()
-                .fill(INSET)
-                .stroke(egui::Stroke::new(1.0, border))
-                .corner_radius(RADIUS_MD)
-                .inner_margin(egui::Margin::symmetric(8, 5))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width() - 110.0);
-                    ui.add(egui::Label::new(d.dest.display().to_string()).truncate());
-                });
-            if widgets::button(ui, "Escolher…").clicked()
-                && let Some(p) = rfd::FileDialog::new().set_directory(&d.dest).pick_folder()
-            {
-                d.dest = p;
-            }
+            // Right to left so the button ends on the trailing line and the path takes the rest.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::button(ui, "Escolher…").clicked()
+                    && let Some(p) = rfd::FileDialog::new().set_directory(&d.dest).pick_folder()
+                {
+                    d.dest = p;
+                }
+                let border = if dest_err.is_some() { DANGER } else { BORDER };
+                egui::Frame::new()
+                    .fill(INSET)
+                    .stroke(egui::Stroke::new(1.0, border))
+                    .corner_radius(RADIUS_MD)
+                    .inner_margin(egui::Margin::symmetric(8, 5))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(d.dest.display().to_string()).truncate());
+                        });
+                    });
+            });
         });
         if let Some(e) = &dest_err {
             note(ui, |ui| widgets::field_error(ui, e));
@@ -353,16 +365,16 @@ impl Modal {
             ("Instagram", &mut m.instagram, &["kkinstagram.com", "kirkstagram.com", "eeinstagram.com", "instagramez.com"][..]),
             ("TikTok", &mut m.tiktok, &["tnktok.com", "vxtiktok.com", "tfxktok.com"][..]),
         ] {
-            row(ui, &format!("   {label}"), |ui| {
+            nested_row(ui, label, |ui| {
                 ui.add_enabled_ui(m.enabled, |ui| {
-                    egui::ComboBox::from_id_salt(label).width(COMBO_W).selected_text(value.as_str()).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt(label).width(MIRROR_COMBO_W).selected_text(value.as_str()).show_ui(ui, |ui| {
                         for o in options {
                             if ui.selectable_label(value == o, *o).clicked() {
                                 *value = o.to_string();
                             }
                         }
                     });
-                    widgets::text_field(ui, value, "domínio próprio…", 200.0, value.trim().is_empty());
+                    widgets::text_field(ui, value, "domínio próprio…", ui.available_width(), value.trim().is_empty());
                 });
             });
         }
@@ -423,9 +435,20 @@ fn changed_fields(a: &Settings, b: &Settings) -> usize {
 }
 
 fn row(ui: &mut Ui, label: &str, body: impl FnOnce(&mut Ui)) {
+    row_at(ui, 0.0, label, body);
+}
+
+/// Row that depends on the one above: its label is indented by one checkbox column.
+fn nested_row(ui: &mut Ui, label: &str, body: impl FnOnce(&mut Ui)) {
+    let indent = ui.spacing().icon_width + ui.spacing().icon_spacing;
+    row_at(ui, indent, label, body);
+}
+
+fn row_at(ui: &mut Ui, indent: f32, label: &str, body: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(egui::vec2(LABEL_W, CONTROL_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
+            ui.add_space(indent);
             ui.label(RichText::new(label).color(TEXT_MUTED));
         });
         body(ui);

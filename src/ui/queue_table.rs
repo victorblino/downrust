@@ -33,7 +33,7 @@ const PAD: f32 = 8.0;
 
 fn columns(rect: Rect) -> [Rect; 7] {
     let fixed = W_SITE + W_PRESET + W_SIZE + W_PROG + W_STATUS + W_ACT;
-    let title_w = (rect.width() - fixed).max(120.0);
+    let title_w = (rect.width() - fixed).max(80.0);
     let mut x = rect.left();
     [title_w, W_SITE, W_PRESET, W_SIZE, W_PROG, W_STATUS, W_ACT].map(|w| {
         let r = Rect::from_min_size(pos2(x, rect.top()), Vec2::new(w, rect.height()));
@@ -308,5 +308,7 @@ mod tests {
         assert_eq!(c[6].right(), 1120.0);
         assert_eq!(c[5].width(), W_STATUS);
         assert!(c[0].width() > 300.0);
+        let narrow = columns(Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(860.0, ROW_H)));
+        assert_eq!(narrow[6].right(), 860.0, "actions stay inside the minimum window");
     }
 }

@@ -62,6 +62,7 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 
 - 2026-12-02 — Variant A picked by the user: favourite combinations (format + quality) at the top of the Formato list, star next to the boxes toggles the current one. The quality list has no stars.
 - 2026-12-02 — Icons come from Phosphor (MIT), embedded as a subset font (scripts/icons.py, ~4 KB) instead of painted shapes or Unicode glyphs — user asked for an icon library. egui-phosphor only supports egui ≤0.36, so the font is vendored.
+- 2026-12-02 — Edge lines (set by gridlines pass). Main window: text line and box line are both GUTTER (12px) from each window edge — header, URL row, "Salvar em", "Fila", table, footer; the table's row actions centre 15px in from the right. Modals and dialogs: text = box line MODAL_PAD (16px) in; settings controls start at 16 + LABEL_W + 8; nested setting rows indent their label by one checkbox column (20px). Borderless buttons (ghost, icon_button, ×) at an edge put their ink on the text line, so their hover box overhangs by BUTTON_PAD_X (8px). Dropdown menus: group headings and the ✓ column start 8px in, labels 26px in, notes and stars end 8px in. The queue's title column shrinks to 80px so the actions stay inside the 860px minimum window.
 - 2026-12-02 — Avançado ships without "Preferir HDR", "Áudio do vídeo/idioma" and "Notificação do Windows" from the boards: no reliable yt-dlp switch for the first two, and the third needs a notification dependency. "Ao terminar" opens the folder instead.
 
 ## Open questions
