@@ -16,9 +16,9 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("downrust-ffmpeg-" + [guid]::NewGui
 New-Item -ItemType Directory $tmp | Out-Null
 try {
     $zip = Join-Path $tmp "ffmpeg.zip"
-    Invoke-WebRequest "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $zip
+    Invoke-WebRequest "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip" -OutFile $zip
     Expand-Archive $zip -DestinationPath $tmp
-    Get-ChildItem $tmp -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination $Dest -Force
+    Get-ChildItem $tmp -Recurse -Include ffmpeg.exe, ffprobe.exe, *.dll | Copy-Item -Destination $Dest -Force
 } finally {
     Remove-Item -Recurse -Force $tmp
 }

@@ -24,8 +24,8 @@ Grab the archive for your platform from [Releases](https://github.com/victorblin
 | Platform | Archive | Bundled |
 |---|---|---|
 | Windows x64 / ARM64 | `downrust-vX.Y.Z-windows-*.zip` | yt-dlp, ffmpeg |
-| Linux x64 / ARM64 | `downrust-vX.Y.Z-linux-*.tar.gz` | yt-dlp, ffmpeg |
-| macOS Apple Silicon / Intel | `downrust-vX.Y.Z-macos-*.tar.gz` | yt-dlp (install ffmpeg with `brew install ffmpeg`) |
+| Linux x64 / ARM64 | `downrust-vX.Y.Z-linux-*.tar.xz` | yt-dlp, ffmpeg |
+| macOS Apple Silicon / Intel | `downrust-vX.Y.Z-macos-*.tar.xz` | yt-dlp (install ffmpeg with `brew install ffmpeg`) |
 
 macOS builds are unsigned: run `xattr -dr com.apple.quarantine downrust-*` on the extracted folder before opening. `SHA256SUMS.txt` lists the checksums.
 
