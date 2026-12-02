@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>downrust · fundações</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  .page { padding: var(--space-7); max-width: 1240px; margin: 0 auto; display: grid; gap: var(--space-7); }
+  h1 { font-size: var(--text-heading); line-height: var(--leading-heading); margin: 0; color: var(--color-primary); font-weight: var(--weight-strong); }
+  h2 { font-size: var(--text-title); line-height: var(--leading-title); margin: 0 0 var(--space-5); font-weight: var(--weight-strong); }
+  .lede { margin: var(--space-2) 0 0; }
+  .accents { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-6); }
+  .accent-name { margin-bottom: var(--space-4); }
+  .mini-head { padding: var(--space-5) var(--gutter) var(--space-4); }
+  .mini-head .t { color: var(--color-primary); font-weight: var(--weight-strong); }
+  .mini-head .v { color: var(--color-info); }
+  .row { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-4) var(--gutter); }
+  .row .input { flex: 1; }
+  .foot { padding: var(--space-4) var(--gutter) var(--space-5); display: grid; gap: var(--space-3); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-4); }
+  .sw { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+  .sw b { display: block; height: 36px; }
+  .sw div { padding: var(--space-3) var(--space-4); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-7); }
+  .scale td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); vertical-align: middle; }
+  .scale { border-collapse: collapse; width: 100%; }
+  .spc { background: var(--color-primary-bg); border-left: 1px solid var(--color-primary); height: 14px; display: inline-block; }
+  .rules td, .rules th { white-space: normal; max-width: none; height: auto; padding: var(--space-3) var(--space-4); vertical-align: top; }
+  .demo { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; }
+  @media (max-width: 900px) { .accents, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>downrust · fundações</h1>
+    <p class="lede muted">Tema escuro único · JetBrains Mono · tokens em <code>tokens.css</code>, peças em <code>ui.css</code>.</p>
+  </header>
+
+  <section>
+    <h2>Cor de destaque</h2>
+    <div class="accents" id="accents"></div>
+  </section>
+
+  <section>
+    <h2>Neutros e status</h2>
+    <div class="swatches" id="sw"></div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>Tipo</h2>
+      <table class="scale">
+        <tr><td class="muted small">heading 18/24</td><td style="font-size:var(--text-heading);font-weight:600">downrust v0.1.0</td></tr>
+        <tr><td class="muted small">title 15/22</td><td style="font-size:var(--text-title)">Presets</td></tr>
+        <tr><td class="muted small">body 13/20</td><td>Rick Astley - Never Gonna Give You Up.mp4</td></tr>
+        <tr><td class="muted small">small 11/16</td><td class="small muted">yt-dlp 2026.11.20 · ffmpeg 7.1</td></tr>
+        <tr><td class="muted small">peso</td><td>400 regular · <span class="strong">600 strong</span> (só títulos e botão primário)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Espaço e raio</h2>
+      <table class="scale">
+        <tr><td class="muted small">space 2·4·6·8</td><td><span class="spc" style="width:2px"></span> <span class="spc" style="width:4px"></span> <span class="spc" style="width:6px"></span> <span class="spc" style="width:8px"></span> <span class="small muted">dentro de controles</span></td></tr>
+        <tr><td class="muted small">space 12·16·24</td><td><span class="spc" style="width:12px"></span> <span class="spc" style="width:16px"></span> <span class="spc" style="width:24px"></span> <span class="small muted">gutter 12 · entre seções 16</span></td></tr>
+        <tr><td class="muted small">radius</td><td class="small muted">sm 2 checkbox · md 4 botões/inputs · lg 6 janela/popup · full barra</td></tr>
+        <tr><td class="muted small">alturas</td><td class="small muted">controle 26 · linha da tabela 28</td></tr>
+        <tr><td class="muted small">sombras</td><td class="small muted">só menus/popups (shadow) e modal (shadow-strong)</td></tr>
+        <tr><td class="muted small">movimento</td><td class="small muted">120ms hover · 200ms abrir seção · spinner contínuo · sem outros</td></tr>
+        <tr><td class="muted small">janela</td><td class="small muted">padrão 1120×720 · mínimo 860×560</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Regras de interação</h2>
+    <table class="tbl rules">
+      <tr><th>peça</th><th>normal</th><th>hover</th><th>pressionado</th><th>foco (teclado)</th><th>desabilitado</th><th>carregando</th><th>selecionado</th></tr>
+      <tr><td>Com borda<br><span class="small muted">input, botão, select</span></td>
+        <td><span class="btn">Pasta…</span></td><td><span class="btn hover">Pasta…</span><br><span class="small muted">só a borda clareia</span></td>
+        <td><span class="btn pressed">Pasta…</span></td><td><span class="btn focus">Pasta…</span></td>
+        <td><span class="btn disabled">Pasta…</span></td><td class="small muted">—</td><td class="small muted">—</td></tr>
+      <tr><td>Sem borda<br><span class="small muted">linha, ícone, aba</span></td>
+        <td><span class="btn ghost">Fila</span></td><td><span class="btn ghost hover">Fila</span><br><span class="small muted">tint-hover</span></td>
+        <td><span class="btn ghost pressed">Fila</span></td><td><span class="btn ghost focus">Fila</span></td>
+        <td><span class="btn ghost disabled">Fila</span></td><td class="small muted">—</td><td><span class="btn ghost selected">Fila</span><br><span class="small muted">tint-selected, mesmo peso</span></td></tr>
+      <tr><td>Primário<br><span class="small muted">1 por tela</span></td>
+        <td><span class="btn primary">Baixar</span></td><td><span class="btn primary hover">Baixar</span></td>
+        <td><span class="btn primary pressed">Baixar</span></td><td><span class="btn primary focus">Baixar</span></td>
+        <td><span class="btn primary disabled">Baixar</span></td>
+        <td><span class="btn primary" style="width:78px;justify-content:center"><span class="spinner" style="border-color:#0003;border-top-color:var(--color-on-primary)"></span></span><br><span class="small muted">mesma largura</span></td><td class="small muted">—</td></tr>
+      <tr><td>Input</td>
+        <td><span class="input placeholder" style="width:150px">Cole a URL…</span></td><td><span class="input hover placeholder" style="width:150px">Cole a URL…</span></td>
+        <td class="small muted">—</td><td><span class="input focus" style="width:150px">youtu.be/dQw4…</span></td>
+        <td><span class="input disabled" style="width:150px">—</span></td><td class="small muted">—</td><td class="small muted">—</td></tr>
+    </table>
+  </section>
+</div>
+
+<template id="mini">
+  <div>
+    <div class="accent-name"><span class="strong name"></span> <span class="small muted hex"></span></div>
+    <div class="win">
+      <div class="mini-head"><div class="t">downrust v0.1.0</div><div class="small v">yt-dlp 2026.11.20 · ffmpeg 7.1</div></div>
+      <div class="sep"></div>
+      <div class="row"><span class="input placeholder">Cole a URL…</span><span class="select">MP4 1080p</span><span class="btn primary">Baixar</span></div>
+      <div class="row" style="padding-top:0"><span class="check on"><i></i>Legendas</span><span class="check"><i></i>Só áudio</span></div>
+      <table class="tbl">
+        <tr><th style="width:52%">Título</th><th>Status</th><th class="num">%</th></tr>
+        <tr><td>Never Gonna Give You Up</td><td class="st-ok">Concluído</td><td class="num">100</td></tr>
+        <tr class="selected"><td>Lo-fi beats 24/7 mix</td><td class="st-run">Baixando</td><td class="num">42</td></tr>
+        <tr><td>@nasa · thread vídeo</td><td class="st-err">Erro</td><td class="num">—</td></tr>
+      </table>
+      <div class="foot"><span class="small muted"><span class="spinner"></span> 1 baixando · 1 concluído · 1 erro</span><div class="bar"><span style="width:42%"></span></div></div>
+    </div>
+  </div>
+</template>
+<script>
+  const opts = [["", "Azul-gelo", "#7aa5f2 · escolhido"]];
+  const tpl = document.getElementById("mini");
+  for (const [k, n, h] of opts) {
+    const el = tpl.content.firstElementChild.cloneNode(true);
+    if (k) el.dataset.accent = k;
+    el.querySelector(".name").textContent = n;
+    el.querySelector(".hex").textContent = h;
+    document.getElementById("accents").append(el);
+  }
+  const sw = ["bg", "surface", "fill-1", "fill-2", "inset", "border", "border-hover", "divider", "text", "text-muted", "text-placeholder", "text-disabled", "success", "warn", "danger", "info"];
+  for (const t of sw) {
+    document.getElementById("sw").insertAdjacentHTML("beforeend",
+      `<div class="sw"><b style="background:var(--color-${t})"></b><div class="small">${t}<br><span class="muted">${getComputedStyle(document.documentElement).getPropertyValue("--color-" + t).trim()}</span></div></div>`);
+  }
+</script>
+</body>
+</html>

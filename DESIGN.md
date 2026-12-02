@@ -1,0 +1,55 @@
+# DESIGN.md · downrust
+
+> If this file and the code disagree, the code wins until the person decides. Note the conflict under Open questions.
+
+## Product
+Desktop app in Rust that downloads video/audio from YouTube, Twitter/X, Instagram and other sites, using yt-dlp + ffmpeg underneath.
+Single window. Main job: paste a URL, pick a preset (e.g. "MP4 1080p", "MP3"), click download; the job goes into a queue table with live status and progress.
+Presets are editable. Default output folder is the user's Downloads, changeable.
+
+## Audience and voice
+People comfortable with tools (already know what yt-dlp/ffmpeg are). Short, direct labels, no marketing copy.
+Portuguese (Brazil) UI (assumed). Sizes in MB/GB, durations 1:23:45.
+
+## Mood
+Words: utilitarian, crisp, polished-ImGui. Dense one-window tool with every edge aligned and colours chosen on purpose.
+Never like: an Electron app (rounded cards, shadows, big airy padding), a "free video downloader" website (giant buttons, banners), or the raw default egui/ImGui theme.
+
+## Brand
+No logo or colours yet.
+Theme: dark tones only (confirmed). Accent: ice blue #7aa5f2. Tokens: design/tokens.css, pieces: design/ui.css, guide: design/guide-foundations.html.
+Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommended, accepted with "tudo certo").
+
+## References
+- rustitles (github.com/fosterbarnes/rustitles, egui) — take: single dense window, job table with coloured status, progress bar + counters at the bottom, mono for paths/logs, dependency versions shown in the header; avoid: raw egui theme (flat grey buttons, uneven spacing, loose black inputs).
+- REFramework mod menu — take: collapsible sections, header strips with a tint, compact rows; avoid: transparency over content, sloppy "debug" look.
+- Zed / Ghostty — take: sober dark tones, precise alignment, a single accent colour; avoid: editor/terminal look, too many panels.
+
+## Constraints
+- Windows first (assumed: dev machine is Windows); Linux/macOS later if egui allows it for free.
+- GUI stack: egui/eframe (assumed: same as the reference, gives the ImGui feel).
+- Dark only. No light theme.
+- Motion: only progress bars and a spinner for running jobs.
+- Icons: minimal; prefer text labels and simple glyphs (assumed).
+
+## Decisions log
+- 2026-12-01 — Main flow is paste URL → preset → download, no metadata-inspection step — user picked the fast flow; presets are editable instead.
+- 2026-12-01 — Dark theme only — user asked for dark tones.
+- 2026-12-01 — JetBrains Mono as the font — user's favourite; one family keeps the tool look.
+- 2026-12-01 — yt-dlp and ffmpeg ship bundled with the app — no setup screen needed; versions shown in the header.
+- 2026-12-01 — Playlist URLs ask before downloading — avoids queueing hundreds of items by accident.
+- 2026-12-01 — DESIGN.md approved.
+- 2026-12-01 — Accent ice blue #7aa5f2 — user's pick; stays distinct from success/warn/danger (rust orange clashed with error red).
+- 2026-12-01 — Foundations: graphite neutrals, inset inputs with thin border, radius 4, controls 26px, rows 28px, shadows only on popups/modal — polished ImGui, not Electron.
+- 2026-12-01 — Screens: main window, playlist dialog, presets, settings (collapsible sections in the main window).
+- 2026-12-01 — Existing file → skip and mark "Já baixado" with re-download — user confirmed.
+- 2026-12-01 — Browser cookies off by default; explicit permission dialog on first use, revocable — user wants consent for it.
+- 2026-12-01 — Closing with active downloads asks to confirm — avoids losing downloads by accident.
+- 2026-12-01 — Row errors expand inline under the row with the fixing action; app-wide problems (offline) use a top banner — one item's error shouldn't shout at the whole window.
+- 2026-12-01 — Status column carries speed/ETA or the error reason as muted text after the status — rows stay one line (28px).
+- 2026-12-01 — Boards drawn in design/screens.html (14 boards, ?b=N shows one).
+- 2026-12-01 — Mirror fallback for X/Instagram/TikTok (fxtwitter, kkinstagram, tnktok + custom domain), same domains as the user's Discord fix-embeds plugin — gets login-walled posts without cookies. Order: yt-dlp → mirror → cookies. Row shows "via <mirror>". Settings warn that mirrors are third parties that see the link.
+- 2026-12-01 — Screens approved by the user.
+
+## Open questions
+- UI language: pt-BR only, or also English? (assumed pt-BR)

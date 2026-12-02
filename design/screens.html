@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>downrust · telas</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  .page { padding: var(--space-7); display: grid; gap: var(--space-7); justify-content: center; }
+  .board-name { margin: 0 0 var(--space-4); font-size: var(--text-title); font-weight: var(--weight-strong); }
+  .board-note { margin: calc(-1 * var(--space-3)) 0 var(--space-4); }
+  .app { position: relative; width: var(--window-default-w); height: var(--window-default-h); display: flex; flex-direction: column; }
+  .hd { display: flex; align-items: flex-start; padding: var(--space-5) var(--gutter) var(--space-4); }
+  .hd .t { color: var(--color-primary); font-size: var(--text-heading); line-height: var(--leading-heading); font-weight: var(--weight-strong); }
+  .hd .v { color: var(--color-info); }
+  .hd .v.old { color: var(--color-warn); }
+  .hd .right { margin-left: auto; display: flex; gap: var(--space-4); }
+  .urlrow { display: grid; grid-template-columns: 1fr 170px auto; gap: var(--space-4); padding: var(--space-4) var(--gutter) 0; }
+  .urlrow .err { grid-column: 1 / -1; }
+  .dest { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--gutter) var(--space-4); }
+  .dest .btn { height: 20px; font-size: var(--text-small); padding: 0 var(--space-3); }
+  .qh { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--gutter); }
+  .qh .btn { margin-left: auto; height: 22px; }
+  .qwrap { flex: 1; overflow: hidden; position: relative; }
+  .qwrap.scroll::after { content: ""; position: absolute; right: 2px; top: 34px; width: 4px; height: 120px; border-radius: 2px; background: var(--color-border-hover); }
+  .tbl col.c-title { width: auto; } .tbl col.c-site { width: 92px; } .tbl col.c-fmt { width: 104px; } .tbl col.c-size { width: 86px; }
+  .tbl col.c-prog { width: 190px; } .tbl col.c-st { width: 236px; }
+  .detail td { padding-left: var(--gutter); } .tbl col.c-act { width: 64px; }
+  .tbl th:first-child, .tbl td:first-child { padding-left: var(--gutter); }
+  .prog { display: grid; grid-template-columns: 1fr 34px; gap: var(--space-4); align-items: center; }
+  .sub { color: var(--color-text-muted); font-size: var(--text-small); }
+  .ft { border-top: 1px solid var(--color-border); padding: var(--space-4) var(--gutter) var(--space-5); display: grid; gap: var(--space-3); }
+  .ft .line { display: flex; gap: var(--space-4); align-items: center; }
+  .ft .line .r { margin-left: auto; }
+  .acts { display: flex; gap: var(--space-1); justify-content: flex-end; }
+  .stack { display: flex; flex-direction: column; }
+  .sheet { width: var(--window-default-w); }
+  .sheet .tbl td:first-child { padding-left: var(--gutter); }
+  .pl-list { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-inset); max-height: 236px; overflow: hidden; }
+  .pl-list .r { display: grid; grid-template-columns: 20px 1fr 64px; gap: var(--space-4); align-items: center; height: var(--row-h); padding: 0 var(--space-4); border-bottom: 1px solid var(--color-divider); }
+  .pl-list .r.off { color: var(--color-text-disabled); }
+  .choice { display: grid; gap: var(--space-2); }
+  .radio { display: flex; gap: var(--space-4); align-items: center; height: var(--row-h); padding: 0 var(--space-4); border-radius: var(--radius-md); }
+  .radio i { width: 14px; height: 14px; border-radius: var(--radius-full); border: 1px solid var(--color-border-hover); background: var(--color-inset); }
+  .radio.on { background: var(--color-tint-selected); }
+  .radio.on i { border: 4px solid var(--color-primary); }
+  .preset-tbl td { max-width: none; }
+  .edit td { background: var(--color-inset); height: auto; padding: var(--space-5) var(--space-4); }
+  .edit .form { padding: 0; grid-template-columns: 170px 1fr 170px 1fr; }
+  .preview { color: var(--color-success); }
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+
+<script>
+const DL = "C:\\Users\\victo\\Downloads";
+const ROWS = [
+  { t: "Kurzgesagt – What If You Fell Into a Black Hole? (4K Remaster, with Director's Commentary and Extended Ending)", s: "YouTube", f: "MP4 1080p", z: "612,4 MB", p: 42, st: "run", sub: "6,1 MB/s · 1:12" },
+  { t: "Cortes do Flow – Episódio #412 com Maria Fernanda de Albuquerque Santos (completo, sem cortes)", s: "YouTube", f: "MP3 320", z: "148,9 MB", p: -1, st: "conv" },
+  { t: "@nasa · Artemis III launch from pad 39B — full replay with commentary", s: "X", f: "MP4 melhor", z: "1,2 GB", p: 23, st: "run", sub: "3,4 MB/s · 4:51", sel: true },
+  { t: "@usuario_privado · post 1823764192", s: "Instagram", f: "MP4 1080p", z: "—", p: null, st: "err", msg: "Precisa de login" },
+  { t: "Aula 07 – Estruturas de dados em Rust (ownership, borrowing e lifetimes explicados do zero)", s: "YouTube", f: "MP4 1080p", z: "934,0 MB", p: 31, st: "pause" },
+  { t: "Documentário: A história da internet brasileira, parte 3 de 5", s: "YouTube", f: "MP4 melhor", z: "2,1 GB", p: null, st: "wait" },
+  { t: "https://www.tiktok.com/@dancas.br/video/73829410…", s: "TikTok", f: "MP4 1080p", z: "—", p: null, st: "read" },
+  { t: "@chef.joaozinho · reels 3271944", s: "Instagram", f: "MP4 1080p", z: "18,2 MB", p: 100, st: "ok", sub: "via kkinstagram" },
+  { t: "Rick Astley – Never Gonna Give You Up (Official Video) [4K Remaster]", s: "YouTube", f: "MP4 1080p", z: "87,0 MB", p: 100, st: "ok" },
+  { t: "Concerto ao vivo — Orquestra Sinfônica do Estado (gravação integral, 3h12min)", s: "YouTube", f: "MP4 1080p", z: "3,8 GB", p: 100, st: "dup" },
+  { t: "Podcast Café com Código #88 – Por que reescrevemos tudo em Rust", s: "YouTube", f: "M4A", z: "64,1 MB", p: 100, st: "ok" },
+  { t: "@bandcamp_fan · clipe ao vivo 1823100045", s: "X", f: "MP4 melhor", z: "41,7 MB", p: 100, st: "ok" },
+];
+const ST = {
+  run: ['<span class="st-run">Baixando</span>', "‖", "×"],
+  conv: ['<span class="st-run"><span class="spinner"></span> Convertendo</span>', "", "×"],
+  err: ['<span class="st-err">Erro</span>', "↻", "×"],
+  pause: ['<span class="st-wait">Pausado</span>', "▸", "×"],
+  wait: ['<span class="st-wait">Na fila</span>', "", "×"],
+  read: ['<span class="st-wait"><span class="spinner"></span> Lendo…</span>', "", "×"],
+  ok: ['<span class="st-ok">Concluído</span>', "↗", "×"],
+  dup: ['<span class="st-wait">Já baixado</span>', "↻", "×"],
+  net: ['<span class="st-warn">Aguardando rede</span>', "", "×"],
+  stall: ['<span class="st-warn">Sem progresso 10 s</span>', "‖", "×"],
+  disk: ['<span class="st-err">Sem espaço</span>', "↻", "×"],
+};
+
+function prog(r) {
+  if (r.p === null) return '<span class="sub">—</span>';
+  if (r.p === -1) return '<div class="prog"><div class="bar indet"><span></span></div><span class="sub num">ffmpeg</span></div>';
+  const cls = r.st === "ok" || r.st === "dup" ? " done" : r.st === "pause" || r.st === "net" ? " paused" : "";
+  return `<div class="prog"><div class="bar${cls}"><span style="width:${r.p}%;${cls === " paused" ? "background:var(--color-text-disabled)" : ""}"></span></div><span class="num">${r.p}%</span></div>`;
+}
+function row(r) {
+  const [st, a1, a2] = ST[r.st];
+  const msg = r.sub || r.msg ? ` <span class="sub">· ${r.sub || r.msg}</span>` : "";
+  let h = `<tr class="${r.sel ? "selected" : ""}" title="${r.t}"><td>${r.t}</td><td class="muted">${r.s}</td><td class="muted">${r.f}</td><td class="num muted">${r.z}</td><td>${prog(r)}</td><td>${st}${msg}</td><td><div class="acts">${a1 ? `<span class="ib">${a1}</span>` : ""}<span class="ib">${a2}</span></div></td></tr>`;
+  if (r.detail) h += `<tr class="detail"><td colspan="7">${r.detail}</td></tr>`;
+  return h;
+}
+function table(rows, opts = {}) {
+  return `<table class="tbl"><colgroup><col class="c-title"><col class="c-site"><col class="c-fmt"><col class="c-size"><col class="c-prog"><col class="c-st"><col class="c-act"></colgroup>
+  <thead><tr><th>Título</th><th>Site</th><th>Preset</th><th class="num">Tamanho</th><th>Progresso</th><th>Status</th><th></th></tr></thead>
+  <tbody>${rows.map(row).join("")}</tbody></table>`;
+}
+
+function app(o = {}) {
+  const rows = o.rows ?? ROWS;
+  const count = (k) => rows.filter((r) => r.st === k).length;
+  const queue = o.empty
+    ? `<table class="tbl"><colgroup><col class="c-title"><col class="c-site"><col class="c-fmt"><col class="c-size"><col class="c-prog"><col class="c-st"><col class="c-act"></colgroup><thead><tr><th>Título</th><th>Site</th><th>Preset</th><th class="num">Tamanho</th><th>Progresso</th><th>Status</th><th></th></tr></thead></table>
+       <div class="empty" style="padding-top:72px"><div class="strong">Nenhum download ainda</div><div>Cole um link do YouTube, X, Instagram, TikTok ou de outro site suportado pelo yt-dlp.</div><div class="small">Ctrl+V em qualquer lugar da janela cola a URL no campo.</div></div>`
+    : table(rows);
+  const active = count("run") + count("conv") + count("stall");
+  const footer = o.empty
+    ? `<div class="line small muted">Nada na fila</div><div class="bar"><span style="width:0"></span></div>`
+    : `<div class="line small"><span class="${active ? "st-run" : "muted"}">${active ? '<span class="spinner"></span> ' : ""}${o.footer ?? `${active} baixando · ${count("ok")} concluídos · ${count("wait") + count("read")} na fila · ${count("pause")} pausado · ${count("err")} erro`}</span><span class="r muted">${o.speed ?? "9,5 MB/s · 2,3 GB restantes"}</span></div><div class="bar"><span style="width:${o.total ?? 58}%"></span></div>`;
+  return `<div class="win app">
+    ${o.banner ?? ""}
+    <div class="hd"><div><div class="t">downrust v0.1.0</div><div class="small v ${o.oldYtdlp ? "old" : ""}">${o.oldYtdlp ? 'yt-dlp 2026.08.01 · atualização disponível · ffmpeg 7.1' : "yt-dlp 2026.11.20 · ffmpeg 7.1"}</div></div>
+      <div class="right">${o.oldYtdlp ? '<span class="btn">Atualizar yt-dlp</span>' : ""}<span class="btn ghost">Abrir pasta</span></div></div>
+    <div class="sep"></div>
+    <div class="urlrow">
+      <span class="input ${o.urlError ? "error" : o.url ? "focus" : "placeholder"}">${o.url ?? "Cole a URL do vídeo, playlist ou post…"}</span>
+      <span class="select">${o.preset ?? "MP4 1080p"}</span>
+      <span class="btn primary" style="width:92px;justify-content:center">Baixar</span>
+      ${o.urlError ? `<div class="field-error err">${o.urlError}</div>` : ""}
+    </div>
+    <div class="dest small muted">Salvar em <span style="color:var(--color-text)">${o.dest ?? DL}</span><span class="btn">Trocar…</span></div>
+    <div class="section-h ${o.open === "presets" ? "open" : ""}">Presets <span class="small muted">4</span></div>
+    ${o.open === "presets" ? o.section : ""}
+    <div class="sep"></div>
+    <div class="section-h ${o.open === "settings" ? "open" : ""}">Configurações <span class="small muted">${o.summary ?? "3 simultâneos · cookies desligados"}</span></div>
+    ${o.open === "settings" ? o.section : ""}
+    <div class="qh"><span class="strong">Fila</span><span class="small muted">${o.empty ? 0 : o.qcount ?? rows.length}</span>${o.empty ? "" : '<span class="btn ghost">Limpar concluídos</span>'}</div>
+    <div class="qwrap ${o.scroll ? "scroll" : ""}">${o.section && o.open ? table(rows.slice(0, 3)) : queue}</div>
+    <div class="ft">${footer}</div>
+    ${o.dialog ? `<div class="overlay">${o.dialog}</div>` : ""}
+  </div>`;
+}
+
+function board(name, note, html) {
+  return `<section><h2 class="board-name">${name}</h2><p class="board-note small muted">${note}</p>${html}</section>`;
+}
+
+const errDetail = `<div class="stack" style="gap:var(--space-4)"><div class="log">ERROR: [Instagram] 1823764192: This content isn't available to logged-out users. Use --cookies-from-browser or --cookies for the authentication.</div>
+<div style="display:flex;gap:var(--space-4)"><span class="btn">Usar cookies do navegador…</span><span class="btn">Tentar de novo</span><span class="btn ghost">Abrir log completo</span></div></div>`;
+
+const many = Array.from({ length: 14 }, (_, i) => ({ ...ROWS[(i + 7) % ROWS.length], sel: false }));
+
+const presets = `<table class="tbl preset-tbl"><colgroup><col style="width:180px"><col style="width:120px"><col style="width:120px"><col style="width:110px"><col><col style="width:150px"></colgroup>
+<thead><tr><th style="padding-left:calc(var(--gutter) + 18px)">Nome</th><th>Formato</th><th>Qualidade</th><th>Legendas</th><th>Nome do arquivo</th><th></th></tr></thead><tbody>
+<tr><td style="padding-left:calc(var(--gutter) + 18px)">MP4 1080p <span class="small st-run">padrão</span></td><td class="muted">MP4</td><td class="muted">até 1080p</td><td class="muted">pt, en</td><td class="muted">%(title)s [%(height)sp].%(ext)s</td><td><div class="acts"><span class="ib">✎</span><span class="ib" style="color:var(--color-text-disabled)">×</span></div></td></tr>
+<tr class="edit"><td colspan="6" style="padding-left:calc(var(--gutter) + 18px)">
+  <div class="form">
+    <span class="label">Nome</span><span class="input error">MP3 320</span><span class="label">Formato</span><span class="select">MP4 (vídeo)</span>
+    <span></span><span class="field-error">Já existe um preset com esse nome.</span><span class="label">Qualidade máx.</span><span class="select">Melhor disponível</span>
+    <span class="label">Só áudio</span><span class="check"><i></i>Extrair áudio</span><span class="label">Legendas</span><span class="input">pt, en</span>
+    <span class="label">Nome do arquivo</span><span class="input" style="grid-column:span 3">%(uploader)s – %(title)s.%(ext)s</span>
+    <span class="label">Prévia</span><span class="small preview" style="grid-column:span 3">Kurzgesagt – What If You Fell Into a Black Hole? (4K Remaster, with Director's….mp4</span>
+  </div>
+  <div style="display:flex;gap:var(--space-4);justify-content:flex-end;margin-top:var(--space-5)"><span class="btn ghost">Cancelar</span><span class="btn">Salvar preset</span></div>
+</td></tr>
+<tr><td style="padding-left:calc(var(--gutter) + 18px)">MP3 320</td><td class="muted">MP3</td><td class="muted">320 kbps</td><td class="muted">—</td><td class="muted">%(title)s.%(ext)s</td><td><div class="acts"><span class="ib">✎</span><span class="ib">×</span></div></td></tr>
+<tr><td style="padding-left:calc(var(--gutter) + 18px)">M4A</td><td class="muted">M4A</td><td class="muted">melhor</td><td class="muted">—</td><td class="muted">%(title)s.%(ext)s</td><td><div class="acts"><span class="ib">✎</span><span class="ib">×</span></div></td></tr>
+</tbody></table><div style="padding:var(--space-4) var(--gutter) var(--space-5) calc(var(--gutter) + 18px)"><span class="btn">+ Novo preset</span> <span class="small muted" style="margin-left:var(--space-4)">O preset padrão não pode ser excluído; escolha outro padrão antes.</span></div>`;
+
+const settings = `<div class="form">
+  <span class="label">Pasta padrão</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="input error" style="flex:1">E:\\Videos\\YouTube</span><span class="btn">Escolher outra…</span></div>
+  <span></span><span class="field-error">Não é possível gravar em E:\\Videos\\YouTube (o disco não está conectado).</span>
+  <span class="label">Downloads simultâneos</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="input" style="width:64px">3</span><span class="small muted">1–10</span></div>
+  <span class="label">Cookies do navegador</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="select" style="width:170px">Firefox</span><span class="small st-ok">Permitido em 01/12/2026</span><span class="btn ghost">Revogar</span></div>
+  <span></span><span class="small muted">Usados só quando o site pede login (Instagram, X). São lidos na hora do download e enviados apenas ao site do vídeo.</span>
+  <span class="label">Espelhos (sem login)</span><span class="check on"><i></i>Tentar espelho quando o yt-dlp falhar</span>
+  <span class="label" style="padding-left:var(--space-6)">X / Twitter</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="select" style="width:170px">fxtwitter.com</span><span class="input placeholder" style="width:200px">domínio próprio…</span></div>
+  <span class="label" style="padding-left:var(--space-6)">Instagram</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="select" style="width:170px">kkinstagram.com</span><span class="input placeholder" style="width:200px">domínio próprio…</span></div>
+  <span class="label" style="padding-left:var(--space-6)">TikTok</span><div style="display:flex;gap:var(--space-4);align-items:center"><span class="select" style="width:170px">tnktok.com</span><span class="input placeholder" style="width:200px">domínio próprio…</span></div>
+  <span></span><span class="small muted">Serviços de terceiros: eles recebem o link do post. Ordem: yt-dlp → espelho → cookies (se permitidos).</span>
+</div>`;
+
+const cookieDialog = `<div class="dialog"><div class="dialog-h">Permitir ler cookies do Firefox?</div>
+<div class="dialog-b"><div>O downrust vai passar os cookies do Firefox para o yt-dlp, para baixar posts que exigem login (Instagram, X).</div>
+<div class="small muted">Eles são lidos só na hora do download e enviados apenas ao site do vídeo. Você pode revogar em Configurações. Quem tiver acesso a esta conta do Windows também poderá baixar como você.</div></div>
+<div class="dialog-f"><span class="btn ghost">Agora não</span><span class="btn primary">Permitir</span></div></div>`;
+
+const plDefault = `<div class="dialog" style="width:640px"><div class="dialog-h">Esse link é uma playlist</div>
+<div class="dialog-b"><div class="strong" style="font-weight:400">Rust para iniciantes — curso completo em português (2026, atualizado com edição 2024 e async) <span class="muted">· 87 vídeos · ~14 h</span></div>
+<div class="small st-warn">3 vídeos privados ou removidos serão pulados.</div>
+<div class="choice"><div class="radio on"><i></i>Baixar todos os 84 vídeos</div><div class="radio"><i></i>Escolher vídeos…</div><div class="radio"><i></i>Só este vídeo <span class="small muted">· Aula 12 – Traits e generics</span></div></div>
+<div class="small muted">Preset: MP4 1080p · Salvar em ${DL}\\Rust para iniciantes…</div></div>
+<div class="dialog-f"><span class="btn ghost">Cancelar</span><span class="btn primary">Baixar 84 vídeos</span></div></div>`;
+
+const plItems = ["01 – Instalando o Rust e o cargo", "02 – Variáveis, mutabilidade e shadowing", "03 – Ownership explicado com desenhos (a aula mais importante do curso inteiro)", "04 – Borrowing e referências", "05 – [Vídeo privado]", "06 – Structs e métodos", "07 – Enums, Option e Result", "08 – [Vídeo removido]"];
+const plPick = `<div class="dialog" style="width:640px"><div class="dialog-h">Escolher vídeos</div>
+<div class="dialog-b"><div style="display:flex;align-items:center;gap:var(--space-4)"><span class="check on"><i></i>Marcar todos</span><span class="small muted" style="margin-left:auto">23 de 84 selecionados</span></div>
+<div class="pl-list">${plItems.map((t, i) => { const off = t.includes("["); return `<div class="r ${off ? "off" : ""}"><span class="check ${!off && i % 3 !== 1 ? "on" : ""}"><i></i></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span><span class="small num ${off ? "" : "muted"}">${off ? "—" : ["4:12", "11:48", "38:05", "22:31", "", "15:10", "19:44", ""][i]}</span></div>`; }).join("")}</div></div>
+<div class="dialog-f"><span class="btn ghost">Voltar</span><span class="btn primary">Baixar 23 vídeos</span></div></div>`;
+const plLoading = `<div class="dialog" style="width:640px"><div class="dialog-h">Esse link é uma playlist</div>
+<div class="dialog-b"><div class="st-run"><span class="spinner"></span> Lendo playlist… <span class="muted">412 vídeos encontrados até agora</span></div><div class="small muted">Playlists grandes podem levar alguns segundos.</div></div>
+<div class="dialog-f"><span class="btn ghost">Cancelar</span><span class="btn primary disabled">Baixar</span></div></div>`;
+const plFail = `<div class="dialog" style="width:640px"><div class="dialog-h">Não foi possível ler a playlist</div>
+<div class="dialog-b"><div>O YouTube não respondeu a tempo. Verifique a conexão e tente de novo.</div><div class="log">ERROR: [youtube:tab] PLx8…: Unable to download API page: HTTP Error 503</div></div>
+<div class="dialog-f"><span class="btn ghost">Cancelar</span><span class="btn primary">Tentar de novo</span></div></div>`;
+const closeDialog = `<div class="dialog" style="width:480px"><div class="dialog-h">Fechar com 3 downloads em andamento?</div>
+<div class="dialog-b"><div class="muted">Os downloads em andamento e os 2 da fila serão cancelados. Os arquivos parciais ficam na pasta e são retomados quando você baixar o mesmo link de novo.</div></div>
+<div class="dialog-f"><span class="btn ghost">Continuar baixando</span><span class="btn" style="color:var(--color-danger)">Fechar e cancelar</span></div></div>`;
+
+const sheetRows = [
+  { t: "https://www.tiktok.com/@dancas.br/video/73829410…", s: "TikTok", f: "MP4 1080p", z: "—", p: null, st: "read" },
+  { t: "Kurzgesagt – What If You Fell Into a Black Hole? (4K Remaster…)", s: "YouTube", f: "MP4 1080p", z: "612,4 MB", p: 42, st: "run", sub: "6,1 MB/s · 1:12" },
+  { t: "Lo-fi mix 3h – chuva e café", s: "YouTube", f: "MP4 1080p", z: "1,1 GB", p: 67, st: "stall", sub: "0 B/s" },
+  { t: "Cortes do Flow – Episódio #412…", s: "YouTube", f: "MP3 320", z: "148,9 MB", p: -1, st: "conv" },
+  { t: "Aula 07 – Estruturas de dados em Rust", s: "YouTube", f: "MP4 1080p", z: "934,0 MB", p: 31, st: "pause" },
+  { t: "@nasa · Artemis III launch replay", s: "X", f: "MP4 melhor", z: "1,2 GB", p: 23, st: "net" },
+  { t: "Documentário completo – parte 3 de 5", s: "YouTube", f: "MP4 melhor", z: "2,1 GB", p: 88, st: "disk", msg: "disco D:", detail: `<div style="display:flex;gap:var(--space-4);align-items:center"><span class="small" style="color:var(--color-danger)">Sem espaço em D:\\Downloads (faltam 260 MB).</span><span class="btn">Trocar pasta…</span><span class="btn">Tentar de novo</span></div>` },
+  { t: "@usuario_privado · post 1823764192", s: "Instagram", f: "MP4 1080p", z: "—", p: null, st: "err", msg: "Precisa de login", sel: true, detail: errDetail },
+  { t: "Concerto ao vivo — Orquestra Sinfônica (3h12min)", s: "YouTube", f: "MP4 1080p", z: "3,8 GB", p: 100, st: "dup" },
+  { t: "Rick Astley – Never Gonna Give You Up", s: "YouTube", f: "MP4 1080p", z: "87,0 MB", p: 100, st: "ok" },
+];
+
+const boards = [
+  ["01 · Principal · padrão", "12 itens, status misturados, títulos longos cortados (completo no tooltip). Linha selecionada = barra azul à esquerda.", app()],
+  ["02 · Principal · vazio (primeira vez)", "Mesma estrutura, tabela com cabeçalho e o empty-state padrão.", app({ empty: true })],
+  ["03 · Principal · muitos itens", "150 na fila: cabeçalho fixo, rolagem, rodapé sempre visível.", app({ rows: many, qcount: 150, scroll: true, footer: "3 baixando · 131 concluídos · 14 na fila · 2 erros", total: 87 })],
+  ["04 · Principal · sem internet + yt-dlp desatualizado", "Problema do app inteiro = banner no topo. yt-dlp velho = versão em âmbar com Atualizar.", app({ oldYtdlp: true, banner: '<div class="banner">Sem conexão desde 14:32. Os downloads continuam quando a rede voltar.<span class="btn">Tentar agora</span></div>', rows: ROWS.map((r) => (r.st === "run" ? { ...r, st: "net", sub: "" } : r)), footer: "0 baixando · aguardando rede", speed: "0 B/s" })],
+  ["05 · Principal · URL inválida", "Erro inline sob o campo; o texto fica para corrigir.", app({ url: "https://www.netflix.com/watch/81234567", urlError: "Esse link não é suportado pelo yt-dlp. Veja a lista de sites suportados." })],
+  ["06 · Linha · folha de estados", "Todos os estados de um item da fila. Erros expandem na própria linha com a ação que resolve.", `<div class="win sheet">${table(sheetRows)}</div>`],
+  ["07 · Playlist · padrão", "Abre ao colar link de playlist. Pergunta antes de enfileirar.", app({ url: "https://youtube.com/playlist?list=PLx8…&v=aB12", dialog: plDefault })],
+  ["08 · Playlist · escolher vídeos", "Indisponíveis em cinza e não marcáveis. Botão diz quantos.", app({ url: "https://youtube.com/playlist?list=PLx8…", dialog: plPick })],
+  ["09 · Playlist · carregando", "Contador ao vivo; Baixar desabilitado até terminar.", app({ url: "https://youtube.com/playlist?list=PLx8…", dialog: plLoading })],
+  ["10 · Playlist · falhou ao ler", "Falha dita como falha, com Tentar de novo.", app({ url: "https://youtube.com/playlist?list=PLx8…", dialog: plFail })],
+  ["11 · Presets · editando (nome duplicado)", "Seção aberta, edição inline com prévia do nome do arquivo.", app({ open: "presets", section: presets })],
+  ["12 · Configurações · pasta inválida + cookies permitidos", "Erro inline na pasta. Cookies com data da permissão e Revogar.", app({ open: "settings", section: settings, summary: "3 simultâneos · cookies: Firefox" })],
+  ["13 · Configurações · pedir permissão de cookies", "Aparece ao escolher um navegador pela primeira vez (ou via 'Usar cookies do navegador…' num erro).", app({ open: "settings", section: settings.replace('<span class="small st-ok">Permitido em 01/12/2026</span><span class="btn ghost">Revogar</span>', ""), dialog: cookieDialog })],
+  ["14 · Fechar com downloads ativos", "Confirmação só quando há algo em andamento.", app({ dialog: closeDialog })],
+];
+const only = new URLSearchParams(location.search).get("b");
+document.getElementById("page").innerHTML = boards.filter((_, i) => !only || i + 1 === +only).map((b) => board(...b)).join("");
+</script>
+</body>
+</html>
