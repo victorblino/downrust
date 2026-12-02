@@ -20,6 +20,7 @@ fn downloads_audio_and_reports_meta_and_file() {
         ffmpeg: ffmpeg.as_deref(),
         use_cookies: false,
         force: false,
+        subdir: None,
     });
     let out = Command::new(ytdlp::find_binary("yt-dlp")).args(&args).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout);

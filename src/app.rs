@@ -4,6 +4,8 @@ use crate::core::settings::Settings;
 use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::theme::{self, *};
+use crate::core::playlist;
+use crate::ui::playlist as playlist_ui;
 use crate::ui::{presets, settings as settings_ui};
 use crate::ui::queue_table::{self, Action};
 use crate::ui::widgets::{self, muted, small};
@@ -47,6 +49,14 @@ pub struct App {
     pub(crate) open: Option<Section>,
     presets_ui: presets::Editor,
     settings_ui: settings_ui::Panel,
+    playlist: Option<playlist_ui::Dialog>,
+    probe_tx: Sender<(u64, Msg)>,
+    probe_rx: Receiver<(u64, Msg)>,
+    /// Generation of the running probe; messages from older ones are ignored.
+    probe_gen: u64,
+    probe_pid: Option<u32>,
+    probe_err: Option<String>,
+    ctx: egui::Context,
     last_network_retry: Instant,
 }
 
@@ -56,6 +66,7 @@ impl App {
         let settings_path = Settings::default_path();
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
         let (tx, rx) = channel();
+        let (probe_tx, probe_rx) = channel();
         let mut app = Self {
             preset: settings.default_preset,
             settings,
@@ -74,6 +85,13 @@ impl App {
             open: debug_open_section(),
             presets_ui: presets::Editor::default(),
             settings_ui: settings_ui::Panel::default(),
+            playlist: None,
+            probe_tx,
+            probe_rx,
+            probe_gen: 0,
+            probe_pid: None,
+            probe_err: None,
+            ctx: cc.egui_ctx.clone(),
             last_network_retry: Instant::now(),
         };
         if cfg!(debug_assertions) && std::env::var("DOWNRUST_OPEN").as_deref() == Ok("presets-edit") {
@@ -116,12 +134,76 @@ impl App {
     fn submit(&mut self) {
         match link::normalize(&self.url) {
             Ok(url) => {
-                let preset = &self.settings.presets[self.preset.min(self.settings.presets.len() - 1)];
-                self.queue.add(&url, preset);
                 self.url.clear();
                 self.url_error = None;
+                if playlist::is_playlist_url(&url) {
+                    self.playlist = Some(playlist_ui::Dialog::new(url, self.preset));
+                    self.start_probe();
+                } else {
+                    let preset = &self.settings.presets[self.preset.min(self.settings.presets.len() - 1)];
+                    self.queue.add(&url, preset);
+                }
             }
             Err(e) => self.url_error = Some(e.into()),
+        }
+    }
+
+    fn start_probe(&mut self) {
+        let Some(d) = &mut self.playlist else { return };
+        if let Some(pid) = self.probe_pid.take() {
+            runner::kill_tree(pid);
+        }
+        let url = d.url.clone();
+        *d = playlist_ui::Dialog::new(url.clone(), d.preset);
+        self.probe_gen += 1;
+        self.probe_err = None;
+        let ctx = self.ctx.clone();
+        match runner::spawn(self.probe_gen, &self.ytdlp, &playlist::probe_args(&url), self.probe_tx.clone(), move || ctx.request_repaint()) {
+            Ok(pid) => self.probe_pid = Some(pid),
+            Err(e) => d.finish(false, Some(format!("Não foi possível iniciar o yt-dlp ({e})"))),
+        }
+    }
+
+    fn poll_probe(&mut self) {
+        while let Ok((generation, msg)) = self.probe_rx.try_recv() {
+            let Some(d) = self.playlist.as_mut().filter(|_| generation == self.probe_gen) else { continue };
+            match msg {
+                Msg::Line(l) => {
+                    if l.starts_with("ERROR:") {
+                        self.probe_err = Some(l);
+                    } else if let Some(p) = playlist::parse_probe_line(&l) {
+                        d.push(p);
+                    }
+                }
+                Msg::Exit(ok) => {
+                    self.probe_pid = None;
+                    d.finish(ok, self.probe_err.take());
+                }
+            }
+        }
+    }
+
+    fn playlist_dialog(&mut self, ctx: &egui::Context) {
+        let Some(d) = &mut self.playlist else { return };
+        let preset = self.settings.presets.get(d.preset).map_or("", |p| p.name.as_str()).to_string();
+        let dest = self.settings.dest.display().to_string();
+        match d.show(ctx, &preset, &dest) {
+            None => {}
+            Some(playlist_ui::Outcome::Retry) => self.start_probe(),
+            Some(playlist_ui::Outcome::Cancel) => {
+                if let Some(pid) = self.probe_pid.take() {
+                    runner::kill_tree(pid);
+                }
+                self.playlist = None;
+            }
+            Some(playlist_ui::Outcome::Queue(urls, sub)) => {
+                if let Some(p) = self.settings.presets.get(d.preset).cloned() {
+                    for u in urls {
+                        self.queue.add_in(&u, &p, sub.as_deref());
+                    }
+                }
+                self.playlist = None;
+            }
         }
     }
 
@@ -135,6 +217,7 @@ impl App {
                 ffmpeg: self.ffmpeg.as_deref(),
                 use_cookies: j.use_cookies,
                 force: j.force,
+                subdir: j.subdir.as_deref(),
             });
             let wake = { let ctx = ctx.clone(); move || ctx.request_repaint() };
             match runner::spawn(id, &self.ytdlp, &args, self.tx.clone(), wake) {
@@ -421,7 +504,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll();
+        self.poll_probe();
         self.start_jobs(&ctx);
+        self.playlist_dialog(&ctx);
         if self.queue.counts().active > 0 || self.queue.counts().waiting_network > 0 {
             ctx.request_repaint_after(Duration::from_secs(1));
         }

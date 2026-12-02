@@ -1,4 +1,4 @@
-﻿//! The download queue as plain state: which job runs next, what an event does to a job.
+//! The download queue as plain state: which job runs next, what an event does to a job.
 
 use super::preset::Preset;
 use super::ytdlp::{self, ErrorKind, Event};
@@ -48,6 +48,8 @@ pub struct Job {
     pub use_cookies: bool,
     /// Overwrite an existing file ("Baixar de novo").
     pub force: bool,
+    /// Folder under the destination, e.g. the playlist's name.
+    pub subdir: Option<String>,
     pub log: Vec<String>,
     last_progress: Instant,
 }
@@ -97,6 +99,10 @@ pub struct Queue {
 
 impl Queue {
     pub fn add(&mut self, url: &str, preset: &Preset) -> JobId {
+        self.add_in(url, preset, None)
+    }
+
+    pub fn add_in(&mut self, url: &str, preset: &Preset, subdir: Option<&str>) -> JobId {
         self.next_id += 1;
         self.jobs.push(Job {
             id: self.next_id,
@@ -116,6 +122,7 @@ impl Queue {
             via: None,
             use_cookies: false,
             force: false,
+            subdir: subdir.map(String::from),
             log: Vec::new(),
             last_progress: Instant::now(),
         });

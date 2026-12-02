@@ -30,6 +30,7 @@ pub struct DownloadArgs<'a> {
     pub ffmpeg: Option<&'a Path>,
     pub use_cookies: bool,
     pub force: bool,
+    pub subdir: Option<&'a str>,
 }
 
 pub fn download_args(a: &DownloadArgs) -> Vec<String> {
@@ -56,7 +57,8 @@ pub fn download_args(a: &DownloadArgs) -> Vec<String> {
         v.push(f.display().to_string());
     }
     v.push("-P".into());
-    v.push(a.settings.dest.display().to_string());
+    let dest = a.subdir.map_or(a.settings.dest.clone(), |d| a.settings.dest.join(d));
+    v.push(dest.display().to_string());
     if a.use_cookies {
         if let Some(b) = a.settings.cookies {
             v.push("--cookies-from-browser".into());
@@ -252,12 +254,15 @@ mod tests {
         let mut s = Settings { dest: "D:\\Downloads".into(), ..Default::default() };
         let p = &s.presets[0].clone();
         let mk = |s: &Settings, cookies| {
-            download_args(&DownloadArgs { url: "-not-a-flag", preset: p, settings: s, ffmpeg: None, use_cookies: cookies, force: cookies })
+            download_args(&DownloadArgs { url: "-not-a-flag", preset: p, settings: s, ffmpeg: None, use_cookies: cookies, force: cookies, subdir: None })
         };
         let a = mk(&s, true);
         assert!(!a.contains(&"--ffmpeg-location".to_string()));
         assert!(a.contains(&"--force-overwrites".to_string()));
         assert!(mk(&s, false).contains(&"--no-overwrites".to_string()));
+        let sub = download_args(&DownloadArgs { url: "u", preset: p, settings: &s, ffmpeg: None, use_cookies: false, force: false, subdir: Some("Curso") });
+        let i = sub.iter().position(|x| x == "-P").unwrap();
+        assert_eq!(PathBuf::from(&sub[i + 1]), PathBuf::from("D:\\Downloads").join("Curso"));
         assert_eq!(&a[a.len() - 2..], ["--", "-not-a-flag"]);
         assert!(!a.contains(&"--cookies-from-browser".to_string()));
         s.cookies = Some(Browser::Firefox);
