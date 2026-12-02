@@ -722,6 +722,8 @@ impl App {
     fn footer(&self, ui: &mut egui::Ui) {
         let c = self.queue.counts();
         let (done, total) = self.queue.overall();
+        // With one job, or nothing running, the total only repeats what the rows already show.
+        let batch = c.busy() && self.queue.jobs.len() > 1;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             if self.queue.jobs.is_empty() {
@@ -739,6 +741,9 @@ impl App {
             }
             let color = if c.active > 0 { PRIMARY } else { TEXT_MUTED };
             ui.label(small(parts.join(" · ")).color(color));
+            if !batch {
+                return;
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let left = total.saturating_sub(done);
                 let s = format!("{} · {} restantes", format::speed(self.queue.speed()), format::bytes(left));
@@ -746,9 +751,9 @@ impl App {
             });
         });
         let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
-        let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-        let all_done = c.active + c.queued + c.paused + c.waiting_network == 0 && c.done > 0;
-        widgets::bar(ui, rect, Some(f), if all_done { SUCCESS } else { PRIMARY });
+        if batch {
+            widgets::bar(ui, rect, Some(if total > 0 { done as f32 / total as f32 } else { 0.0 }), PRIMARY);
+        }
     }
 
     fn queue_view(&mut self, ui: &mut egui::Ui) {
