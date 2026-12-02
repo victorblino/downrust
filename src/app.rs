@@ -28,6 +28,7 @@ pub enum Section {
 struct Versions {
     ytdlp: Option<String>,
     ffmpeg: Option<String>,
+    checked: bool,
     outdated: bool,
     updating: bool,
     /// Result of the last `yt-dlp -U`: (message, ok).
@@ -133,6 +134,7 @@ impl App {
             let mut v = out.lock().unwrap();
             v.ytdlp = y;
             v.ffmpeg = f;
+            v.checked = true;
             ctx.request_repaint();
         });
     }
@@ -451,7 +453,9 @@ impl App {
                 );
                 let yt = v.ytdlp.as_deref().map_or("yt-dlp não encontrado".to_string(), |s| format!("yt-dlp {s}"));
                 let ff = v.ffmpeg.as_deref().map_or("ffmpeg não encontrado".to_string(), |s| format!("ffmpeg {s}"));
-                let (line, color) = if v.outdated {
+                let (line, color) = if !v.checked {
+                    ("verificando yt-dlp e ffmpeg…".to_string(), INFO)
+                } else if v.outdated {
                     (format!("{yt} · atualização disponível · {ff}"), WARN)
                 } else if v.ytdlp.is_none() || v.ffmpeg.is_none() {
                     (format!("{yt} · {ff}"), DANGER)
