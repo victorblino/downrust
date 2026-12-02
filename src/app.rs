@@ -853,9 +853,9 @@ fn open_path(p: &Path) {
 fn reveal(file: &Path) {
     #[cfg(windows)]
     {
-        let mut arg = std::ffi::OsString::from("/select,");
-        arg.push(file);
-        let _ = std::process::Command::new("explorer").arg(arg).spawn();
+        use std::os::windows::process::CommandExt;
+        // explorer ignores /select when the whole argument is quoted, which Rust does for paths with spaces.
+        let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", file.display())).spawn();
     }
     #[cfg(not(windows))]
     if let Some(dir) = file.parent() {
