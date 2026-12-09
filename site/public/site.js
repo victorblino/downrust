@@ -2,64 +2,19 @@ const REPO = "victorblino/downrust";
 const LATEST = `https://github.com/${REPO}/releases/latest`;
 
 const T = {
-  es: {
-    nav_features: "Funciones", nav_download: "Descarga",
-    title: "Descarga videos de forma nativa.",
-    lead: "Una app de escritorio en Rust sobre yt-dlp y ffmpeg. Pega un enlace, elige el formato y listo. Sin navegador, sin anuncios.",
-    get_any: "Descargar",
-    f1: "Más de 1000 sitios", f1d: "YouTube, X, Instagram, TikTok, Reddit, Twitch, SoundCloud y todo lo que abre yt-dlp.",
-    f2: "10 formatos", f2d: "MP4, MKV, WEBM, MOV, MP3, M4A, OPUS, FLAC, WAV, OGG. De 144p a 4320p, favoritos arriba.",
-    f3: "Una cola de verdad", f3d: "Descargas en paralelo con progreso, velocidad y tiempo restante por elemento.",
-    f4: "Las listas preguntan antes", f4d: "Descarga todo, elige elementos o solo el video actual.",
-    f5: "Espejos para X, Instagram y TikTok", f5d: "Cuando yt-dlp no consigue una publicación, prueba fxtwitter, kkinstagram o tnktok.",
-    f6: "Avanzado cuando lo necesitas", f6d: "Códec, FPS máximo, subtítulos, SponsorBlock, capítulos, proxy, límite de velocidad.",
-    f7: "Todo incluido", f7d: "yt-dlp y ffmpeg vienen con la app. yt-dlp y downrust se actualizan solos.",
-    f8: "Tres idiomas", f8d: "Inglés, español y portugués, según el idioma del sistema.",
-    th_os: "Sistema", th_arch: "Arquitectura", th_file: "Archivo", th_size: "Tamaño", th_inc: "Incluye",
-    older: "versiones anteriores",
-    mac_note: "Las versiones de macOS no están firmadas: ejecuta <code>xattr -dr com.apple.quarantine downrust-*</code> en la carpeta extraída e instala ffmpeg con <code>brew install ffmpeg</code>.",
-    foot: "Licencia MIT · Usa <a href=\"https://github.com/yt-dlp/yt-dlp\">yt-dlp</a> y <a href=\"https://ffmpeg.org\">ffmpeg</a>.",
-    get_os: (os) => `Descargar para ${os}`, other: "otros sistemas", desktop: "downrust es una app de escritorio. Elige tu sistema en la lista de abajo.",
-    fail: "Descargar desde GitHub", missing: "no está en esta versión", changelog: "cambios",
-  },
-  pt: {
-    nav_features: "Recursos", nav_download: "Download",
-    title: "Baixe vídeos nativamente.",
-    lead: "Um app desktop em Rust por cima do yt-dlp e do ffmpeg. Cole o link, escolha o formato, pronto. Sem navegador, sem anúncios.",
-    get_any: "Baixar",
-    f1: "Mais de 1000 sites", f1d: "YouTube, X, Instagram, TikTok, Reddit, Twitch, SoundCloud e tudo que o yt-dlp abre.",
-    f2: "10 formatos", f2d: "MP4, MKV, WEBM, MOV, MP3, M4A, OPUS, FLAC, WAV, OGG. De 144p a 4320p, favoritos no topo.",
-    f3: "Uma fila de verdade", f3d: "Downloads em paralelo com progresso, velocidade e tempo restante por item.",
-    f4: "Playlists perguntam antes", f4d: "Baixe tudo, escolha itens ou só o vídeo atual.",
-    f5: "Espelhos para X, Instagram e TikTok", f5d: "Quando o yt-dlp não consegue o post, tenta fxtwitter, kkinstagram ou tnktok.",
-    f6: "Avançado quando precisa", f6d: "Codec, FPS máximo, legendas, SponsorBlock, capítulos, proxy, limite de banda.",
-    f7: "Tudo incluso", f7d: "yt-dlp e ffmpeg vêm junto. O yt-dlp e o downrust se atualizam sozinhos.",
-    f8: "Três idiomas", f8d: "Inglês, espanhol e português, seguindo o idioma do sistema.",
-    th_os: "Sistema", th_arch: "Arquitetura", th_file: "Arquivo", th_size: "Tamanho", th_inc: "Inclui",
-    older: "versões anteriores",
-    mac_note: "As versões de macOS não são assinadas: rode <code>xattr -dr com.apple.quarantine downrust-*</code> na pasta extraída e instale o ffmpeg com <code>brew install ffmpeg</code>.",
-    foot: "Licença MIT · Usa <a href=\"https://github.com/yt-dlp/yt-dlp\">yt-dlp</a> e <a href=\"https://ffmpeg.org\">ffmpeg</a>.",
-    get_os: (os) => `Baixar para ${os}`, other: "outros sistemas", desktop: "O downrust é um app desktop. Escolha seu sistema na lista abaixo.",
-    fail: "Baixar pelo GitHub", missing: "não está nesta versão", changelog: "mudanças",
-  },
   en: {
     get_os: (os) => `Download for ${os}`, other: "other systems", desktop: "downrust is a desktop app. Pick your system in the list below.",
     fail: "Download from GitHub", missing: "not in this release", changelog: "changelog",
   },
+  es: {
+    get_os: (os) => `Descargar para ${os}`, other: "otros sistemas", desktop: "downrust es una app de escritorio. Elige tu sistema en la lista de abajo.",
+    fail: "Descargar desde GitHub", missing: "no está en esta versión", changelog: "cambios",
+  },
+  pt: {
+    get_os: (os) => `Baixar para ${os}`, other: "outros sistemas", desktop: "O downrust é um app desktop. Escolha seu sistema na lista abaixo.",
+    fail: "Baixar pelo GitHub", missing: "não está nesta versão", changelog: "mudanças",
+  },
 };
-
-const store = {
-  get: () => { try { return localStorage.getItem("lang"); } catch { return null; } },
-  set: (v) => { try { localStorage.setItem("lang", v); } catch {} },
-};
-
-function systemLang() {
-  for (const l of navigator.languages || [navigator.language]) {
-    const p = (l || "").slice(0, 2).toLowerCase();
-    if (p === "es" || p === "pt" || p === "en") return p;
-  }
-  return "en";
-}
 
 function detect() {
   const ua = navigator.userAgent;
@@ -71,20 +26,14 @@ function detect() {
   return null;
 }
 
-const en = {};
-document.querySelectorAll("[data-t]").forEach((el) => { en[el.dataset.t] ??= el.innerHTML; });
-let lang = store.get() || systemLang();
+const lang = document.documentElement.lang.slice(0, 2);
 let mine = detect();
 let release = undefined;
 
-const tr = (k) => (T[lang] && k in T[lang] ? T[lang][k] : k in en ? en[k] : T.en[k]);
+const tr = (k) => T[lang][k];
 const mb = (n) => (n / 1e6).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB";
 
 function render() {
-  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
-  document.querySelectorAll("[data-t]").forEach((el) => { el.innerHTML = tr(el.dataset.t); });
-  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
-
   const assets = release?.assets || [];
   const assetFor = (row) => assets.find((a) => a.name.endsWith(`-${row.dataset.key}.${row.dataset.ext}`));
   document.querySelectorAll("#files tr").forEach((row) => {
@@ -135,10 +84,8 @@ function render() {
   }
 }
 
-document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
-  lang = b.dataset.lang;
-  store.set(lang);
-  render();
+document.querySelectorAll("[data-lang]").forEach((a) => a.addEventListener("click", () => {
+  try { localStorage.setItem("lang", a.dataset.lang); } catch {}
 }));
 
 render();

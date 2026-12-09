@@ -9,7 +9,7 @@ body {
 }
 a { color: var(--color-primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
-a:focus-visible, button:focus-visible { outline: 1px solid var(--color-focus); outline-offset: 1px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 1px solid var(--color-focus); outline-offset: 1px; }
 code { font: inherit; color: var(--color-text); }
 .muted { color: var(--color-text-muted); }
 .small { font-size: var(--text-small); line-height: var(--leading-small); }
@@ -25,7 +25,7 @@ code { font: inherit; color: var(--color-text); }
 .btn.primary:active { background: var(--color-primary-pressed); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--color-text-muted); }
 .btn.ghost:hover { background: var(--color-tint-hover); color: var(--color-text); }
-.btn.ghost[aria-pressed="true"] { background: var(--color-tint-selected); color: var(--color-text); }
+.btn.ghost[aria-current="page"] { background: var(--color-tint-selected); color: var(--color-text); }
 
 .col { max-width: 1040px; margin: 0 auto; padding: 0 var(--space-6); }
 
@@ -60,6 +60,11 @@ tr.mine td { background: var(--color-tint-selected); }
 tr.missing td { color: var(--color-text-disabled); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .notes { margin-top: var(--space-5); display: grid; gap: var(--space-2); }
+
+.faq details { border-bottom: 1px solid var(--color-divider); }
+.faq details:first-child { border-top: 1px solid var(--color-border); }
+.faq summary { padding: var(--space-2) 0; cursor: pointer; }
+.faq p { margin: 0; padding: 0 0 var(--space-5); color: var(--color-text-muted); max-width: 72ch; }
 
 footer { padding: var(--space-6) 0 var(--space-7); border-top: 1px solid var(--color-divider); }
 

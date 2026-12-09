@@ -2,3 +2,5 @@
 /bin
 *.exe
 site/.wrangler/
+site/public/es/
+site/public/pt/
