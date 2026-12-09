@@ -65,5 +65,12 @@ Font: JetBrains Mono for everything (UI, URLs, paths, logs) (assumed: recommende
 - 2026-12-02 — Edge lines (set by gridlines pass). Main window: text line and box line are both GUTTER (12px) from each window edge — header, URL row, "Salvar em", "Fila", table, footer; the table's row actions centre 15px in from the right. Modals and dialogs: text = box line MODAL_PAD (16px) in; settings controls start at 16 + LABEL_W + 8; nested setting rows indent their label by one checkbox column (20px). Borderless buttons (ghost, icon_button, ×) at an edge put their ink on the text line, so their hover box overhangs by BUTTON_PAD_X (8px). Dropdown menus: group headings and the ✓ column start 8px in, labels 26px in, notes and stars end 8px in. The queue's title column shrinks to 80px so the actions stay inside the 860px minimum window.
 - 2026-12-02 — Avançado ships without "Preferir HDR", "Áudio do vídeo/idioma" and "Notificação do Windows" from the boards: no reliable yt-dlp switch for the first two, and the third needs a notification dependency. "Ao terminar" opens the folder instead.
 
+- 2026-12-09 — Website in site/ (static, Cloudflare via Wrangler, files in site/public), inspired by chatterino.com — user's request. Picked A (one-column document) with C's hero: text and download button on the left, a smaller app window on the right; features in a 4-column grid; download table styled like the queue table.
+- 2026-12-09 — Site in en/es/pt-BR, following the browser language, with EN/ES/PT tab buttons in the header; English is the no-JS default — same languages as the app.
+- 2026-12-09 — Headline "Download videos, natively." / "Descarga videos de forma nativa." / "Baixe vídeos nativamente." — user's line.
+- 2026-12-09 — The site reads releases/latest from the GitHub API for direct links and sizes; if the API fails it links to the Releases page instead of showing an error. The primary button follows the detected OS (and ARM when the browser says so); phones get no button, just the table.
+- 2026-12-09 — Site reuses the app tokens: site/public/tokens.css is a copy of design/tokens.css, kept equal by tests/site_tokens.rs. Headline stays at --text-heading (18px), no new display size.
+- 2026-12-09 — Demo mode shows "Videos\downrust" as the save folder so published screenshots don't leak the user's folder.
+
 ## Open questions
 - UI language: en, es and pt-BR, chosen in Settings (decided 2026-12-02).
