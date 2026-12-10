@@ -58,7 +58,7 @@ cargo test -- --include-ignored # also hits yt-dlp and the mirrors over the netw
 
 ## Releasing
 
-CI runs fmt, clippy and the tests on Windows, Linux and macOS for every push and pull request. Releases are manual: run the **Release** workflow from the Actions tab and pick `patch`, `minor` or `major`. It bumps the version in `Cargo.toml`, builds and packages every platform, then commits, tags and publishes a GitHub release whose notes list each commit since the previous tag by type, credited to its author (`scripts/release-notes.sh`). Tick `dry_run` to only build the packages.
+CI runs fmt, clippy and the tests on Windows, Linux and macOS for every push and pull request, and `main` only takes pull requests that pass them. Releases are manual: bump `version` in `Cargo.toml` (then `cargo update --workspace` for `Cargo.lock`) in a pull request titled `chore(release): vX.Y.Z`, merge it, and run the **Release** workflow from the Actions tab. It builds and packages every platform, then tags the commit and publishes a GitHub release whose notes list each commit since the previous tag by type, credited to its author (`scripts/release-notes.sh`). Tick `dry_run` to only build the packages.
 
 ## Layout
 
