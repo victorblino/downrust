@@ -3,13 +3,8 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: Version bump
-        type: choice
-        options: [patch, minor, major]
-        default: patch
       dry_run:
-        description: Build the packages only (no commit, tag or release)
+        description: Build the packages only (no tag or release)
         type: boolean
         default: false
 
@@ -24,7 +19,7 @@ jobs:
   prepare:
     runs-on: ubuntu-22.04
     outputs:
-      version: ${{ steps.bump.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,30 +27,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: ./scripts/linux-deps.sh
-      - id: bump
+      - id: version
         run: |
-          IFS=. read -r major minor patch <<< "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
-          first=""; [ -z "$(git tag -l 'v*')" ] && first=1
-          [ -n "$first" ] || case "${{ inputs.bump }}" in
-            major) major=$((major + 1)); minor=0; patch=0 ;;
-            minor) minor=$((minor + 1)); patch=0 ;;
-            patch) patch=$((patch + 1)) ;;
-          esac
-          version="$major.$minor.$patch"
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "::error::tag v$version already exists"; exit 1
+            echo "::error::tag v$version already exists: bump the version in Cargo.toml through a pull request first"; exit 1
           fi
-          sed -i "0,/^version = .*/s//version = \"$version\"/" Cargo.toml
-          cargo update --workspace
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "### downrust v$version (${{ inputs.bump }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "### downrust v$version" >> "$GITHUB_STEP_SUMMARY"
       - run: cargo test --locked
-      - uses: actions/upload-artifact@v7
-        with:
-          name: version
-          path: |
-            Cargo.toml
-            Cargo.lock
 
   build:
     needs: prepare
@@ -77,9 +57,6 @@ jobs:
       PKG: downrust-v${{ needs.prepare.outputs.version }}-${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: version
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -128,20 +105,14 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
-          name: version
-      - uses: actions/download-artifact@v8
-        with:
           pattern: pkg-*
           path: dist
           merge-multiple: true
-      - name: Commit, tag and publish
+      - name: Tag and publish
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git diff --quiet || git commit -am "chore(release): v$VERSION"
           ./scripts/release-notes.sh "v$VERSION" > notes.md
           git tag "v$VERSION"
-          git push origin "HEAD:${{ github.ref_name }}" "v$VERSION"
+          git push origin "v$VERSION"
           (cd dist && sha256sum * > SHA256SUMS.txt)
           gh release create "v$VERSION" dist/* --title "downrust v$VERSION" --notes-file notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
