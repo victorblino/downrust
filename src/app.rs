@@ -131,6 +131,8 @@ impl App {
             let mut v = self.versions.lock().unwrap();
             (v.ytdlp, v.ffmpeg, v.checked) = (Some("2026.11.20".into()), Some("7.1".into()), true);
         }
+        // Screenshots are published, so they must not show the real user folder.
+        self.settings.dest = std::path::Path::new("Videos").join("downrust");
         if d != Demo::Empty {
             self.demo_queue();
         }
