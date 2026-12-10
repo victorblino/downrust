@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+try {
+  if (location.pathname === "/" && !localStorage.getItem("lang")) {
+    const l = (navigator.languages || [navigator.language]).map((x) => (x || "").slice(0, 2).toLowerCase()).find((x) => ["en", "es", "pt"].includes(x));
+    if (l && l !== "en") location.replace(`/${l}/${location.hash}`);
+  }
+} catch {}
+</script>
+<title data-t="meta_title">downrust: programa para descargar videos de YouTube y más</title>
+<meta name="description" content="Programa gratis y de código abierto para descargar videos de YouTube, Instagram, TikTok, X y más de 1000 sitios en MP4 o MP3. Para Windows, macOS y Linux." data-t-content="meta_desc">
+<link rel="canonical" href="https://downrust.vicli.dev/es/">
+<link rel="alternate" hreflang="en" href="https://downrust.vicli.dev/">
+<link rel="alternate" hreflang="es" href="https://downrust.vicli.dev/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://downrust.vicli.dev/pt/">
+<link rel="alternate" hreflang="x-default" href="https://downrust.vicli.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="downrust">
+<meta property="og:url" content="https://downrust.vicli.dev/es/">
+<meta property="og:title" content="downrust: programa para descargar videos de YouTube y más" data-t-content="meta_title">
+<meta property="og:description" content="Programa gratis y de código abierto para descargar videos de YouTube, Instagram, TikTok, X y más de 1000 sitios en MP4 o MP3. Para Windows, macOS y Linux." data-t-content="meta_desc">
+<meta property="og:image" content="https://downrust.vicli.dev/app.png">
+<meta property="og:image:width" content="946">
+<meta property="og:image:height" content="593">
+<meta property="og:image:alt" content="La ventana de downrust con una cola de descargas" data-t-content="shot_alt">
+<meta property="og:locale" content="es_LA">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121317">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": [
+   "SoftwareApplication",
+   "SoftwareSourceCode"
+  ],
+  "name": "downrust",
+  "url": "https://downrust.vicli.dev/es/",
+  "description": "Programa gratis y de código abierto para descargar videos de YouTube, Instagram, TikTok, X y más de 1000 sitios en MP4 o MP3. Para Windows, macOS y Linux.",
+  "inLanguage": "es",
+  "operatingSystem": "Windows, macOS, Linux",
+  "applicationCategory": "MultimediaApplication",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD"
+  },
+  "downloadUrl": "https://github.com/victorblino/downrust/releases/latest",
+  "softwareHelp": {
+   "@type": "CreativeWork",
+   "url": "https://github.com/victorblino/downrust#readme"
+  },
+  "codeRepository": "https://github.com/victorblino/downrust",
+  "programmingLanguage": "Rust",
+  "license": "https://opensource.org/licenses/MIT",
+  "image": "https://downrust.vicli.dev/apple-touch-icon.png",
+  "screenshot": "https://downrust.vicli.dev/app.png"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "es",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "¿downrust es gratis?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Sí. Es gratis y de código abierto con licencia MIT, sin anuncios, sin cuenta y sin versión de pago."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "¿Puede descargar videos de YouTube, Instagram, TikTok y X?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Sí. Descarga de YouTube, Instagram, TikTok, X/Twitter, Reddit, Twitch, SoundCloud y los más de 1000 sitios que soporta yt-dlp. Las publicaciones que piden inicio de sesión pueden usar las cookies de tu navegador, que quedan desactivadas hasta que lo permitas."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "¿En qué formatos puedo guardar?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Video en MP4, MKV, WEBM o MOV, de 144p hasta 4320p cuando el original lo tiene. Solo audio en MP3, M4A, OPUS, FLAC, WAV u OGG, de 64 a 320 kbps."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "¿Hay que instalar algo?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Extrae el archivo y abre downrust: yt-dlp y ffmpeg vienen dentro. En macOS, instala ffmpeg con brew install ffmpeg."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "¿Funciona en Windows, macOS, Linux y en el celular?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Funciona en Windows (x64, ARM64), macOS (Apple Silicon, Intel) y Linux (x64, ARM64). No hay versión para Android ni iPhone."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "¿Es seguro?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "El código fuente es público en GitHub, las versiones se compilan a partir de él con el flujo de GitHub Actions del proyecto y SHA256SUMS.txt te permite verificar cada archivo. Las compilaciones no están firmadas, así que Windows y macOS pueden mostrar un aviso la primera vez."
+    }
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<div class="col">
+  <header>
+    <a class="mark" href="/es/"><img src="/icon.svg" alt="" width="22" height="22">downrust</a>
+    <nav>
+      <a class="btn ghost nav-link" href="#features" data-t="nav_features">Funciones</a>
+      <a class="btn ghost nav-link" href="#download" data-t="nav_download">Descarga</a>
+      <a class="btn ghost nav-link" href="#faq" data-t="nav_faq">Preguntas</a>
+      <a class="btn ghost" href="https://github.com/victorblino/downrust">GitHub</a>
+      <div class="langs" role="group" aria-label="Idioma" data-t-aria-label="lang_label">
+        <a class="btn ghost" href="/" hreflang="en" lang="en" data-lang="en">EN</a>
+        <a class="btn ghost" href="/es/" hreflang="es" lang="es" data-lang="es" aria-current="page">ES</a>
+        <a class="btn ghost" href="/pt/" hreflang="pt-BR" lang="pt-BR" data-lang="pt">PT</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="intro">
+        <h1 data-t="title">Descarga videos de forma nativa.</h1>
+        <p class="lead" data-t="lead">Una app de escritorio para descargar videos y audio de YouTube, Instagram, TikTok, X y más de 1000 sitios, hecha en Rust sobre yt-dlp y ffmpeg. Pega un enlace, elige el formato y listo. Sin navegador, sin anuncios.</p>
+        <div class="get">
+          <a class="btn primary" id="get" href="#download" data-t="get_any">Descargar</a>
+          <span class="small muted" id="get-meta"></span>
+        </div>
+      </div>
+      <img class="shot" src="/app.png" width="946" height="593" fetchpriority="high" alt="La ventana de downrust con una cola de descargas" data-t-alt="shot_alt">
+    </div>
+
+    <section id="features">
+      <h2 data-t="feat_h">Un programa para descargar videos, listo para usar</h2>
+      <dl class="feats">
+        <div><dt data-t="f1">Más de 1000 sitios</dt><dd data-t="f1d">YouTube, Instagram, TikTok, X/Twitter, Reddit, Twitch, SoundCloud y todo lo que abre yt-dlp.</dd></div>
+        <div><dt data-t="f2">MP4, MP3 y 8 más</dt><dd data-t="f2d">MP4, MKV, WEBM, MOV, MP3, M4A, OPUS, FLAC, WAV, OGG. De 144p a 4320p, favoritos arriba.</dd></div>
+        <div><dt data-t="f3">Una cola de verdad</dt><dd data-t="f3d">Descargas en paralelo con progreso, velocidad y tiempo restante por elemento.</dd></div>
+        <div><dt data-t="f4">Las listas preguntan antes</dt><dd data-t="f4d">Descarga todo, elige elementos o solo el video actual.</dd></div>
+        <div><dt data-t="f5">Espejos para X, Instagram y TikTok</dt><dd data-t="f5d">Cuando yt-dlp no consigue una publicación, prueba fxtwitter, kkinstagram o tnktok.</dd></div>
+        <div><dt data-t="f6">Avanzado cuando lo necesitas</dt><dd data-t="f6d">Códec, FPS máximo, subtítulos, SponsorBlock, capítulos, proxy, límite de velocidad.</dd></div>
+        <div><dt data-t="f7">Todo incluido</dt><dd data-t="f7d">yt-dlp y ffmpeg vienen con la app. yt-dlp y downrust se actualizan solos.</dd></div>
+        <div><dt data-t="f8">Tres idiomas</dt><dd data-t="f8d">Inglés, español y portugués, según el idioma del sistema.</dd></div>
+      </dl>
+    </section>
+
+    <section id="download">
+      <h2><span data-t="dl_h">Descarga para Windows, macOS y Linux</span><span class="small muted" id="rel"></span></h2>
+      <table>
+        <thead><tr>
+          <th data-t="th_os">Sistema</th><th class="arch-h" data-t="th_arch">Arquitectura</th><th data-t="th_file">Archivo</th>
+          <th class="num" data-t="th_size">Tamaño</th><th class="inc" data-t="th_inc">Incluye</th>
+        </tr></thead>
+        <tbody id="files">
+          <tr data-key="windows-x64" data-ext="zip"><td class="os" data-arch="x64">Windows</td><td class="arch muted">x64</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-windows-x64.zip</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp, ffmpeg</td></tr>
+          <tr data-key="windows-arm64" data-ext="zip"><td class="os" data-arch="ARM64">Windows</td><td class="arch muted">ARM64</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-windows-arm64.zip</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp, ffmpeg</td></tr>
+          <tr data-key="linux-x64" data-ext="tar.xz"><td class="os" data-arch="x64">Linux</td><td class="arch muted">x64</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-linux-x64.tar.xz</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp, ffmpeg</td></tr>
+          <tr data-key="linux-arm64" data-ext="tar.xz"><td class="os" data-arch="ARM64">Linux</td><td class="arch muted">ARM64</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-linux-arm64.tar.xz</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp, ffmpeg</td></tr>
+          <tr data-key="macos-arm64" data-ext="tar.xz"><td class="os" data-arch="Apple Silicon">macOS</td><td class="arch muted">Apple Silicon</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-macos-arm64.tar.xz</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp</td></tr>
+          <tr data-key="macos-x64" data-ext="tar.xz"><td class="os" data-arch="Intel">macOS</td><td class="arch muted">Intel</td><td class="file"><a href="https://github.com/victorblino/downrust/releases/latest">downrust-macos-x64.tar.xz</a></td><td class="num muted">—</td><td class="inc muted">yt-dlp</td></tr>
+        </tbody>
+      </table>
+      <div class="notes small muted">
+        <span><a id="sums" href="https://github.com/victorblino/downrust/releases/latest">SHA256SUMS.txt</a> · <a href="https://github.com/victorblino/downrust/releases" data-t="older">versiones anteriores</a></span>
+        <span id="mac-note" data-t="mac_note">Las versiones de macOS no están firmadas: ejecuta <code>xattr -dr com.apple.quarantine downrust-*</code> en la carpeta extraída e instala ffmpeg con <code>brew install ffmpeg</code>.</span>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2 data-t="faq_h">Preguntas frecuentes</h2>
+      <div class="faq">
+        <details><summary data-t="q1">¿downrust es gratis?</summary><p data-t="a1">Sí. Es gratis y de código abierto con licencia MIT, sin anuncios, sin cuenta y sin versión de pago.</p></details>
+        <details><summary data-t="q2">¿Puede descargar videos de YouTube, Instagram, TikTok y X?</summary><p data-t="a2">Sí. Descarga de YouTube, Instagram, TikTok, X/Twitter, Reddit, Twitch, SoundCloud y los más de 1000 sitios que soporta yt-dlp. Las publicaciones que piden inicio de sesión pueden usar las cookies de tu navegador, que quedan desactivadas hasta que lo permitas.</p></details>
+        <details><summary data-t="q3">¿En qué formatos puedo guardar?</summary><p data-t="a3">Video en MP4, MKV, WEBM o MOV, de 144p hasta 4320p cuando el original lo tiene. Solo audio en MP3, M4A, OPUS, FLAC, WAV u OGG, de 64 a 320 kbps.</p></details>
+        <details><summary data-t="q4">¿Hay que instalar algo?</summary><p data-t="a4">No. Extrae el archivo y abre downrust: yt-dlp y ffmpeg vienen dentro. En macOS, instala ffmpeg con <code>brew install ffmpeg</code>.</p></details>
+        <details><summary data-t="q5">¿Funciona en Windows, macOS, Linux y en el celular?</summary><p data-t="a5">Funciona en Windows (x64, ARM64), macOS (Apple Silicon, Intel) y Linux (x64, ARM64). No hay versión para Android ni iPhone.</p></details>
+        <details><summary data-t="q6">¿Es seguro?</summary><p data-t="a6">El código fuente es público en GitHub, las versiones se compilan a partir de él con el flujo de GitHub Actions del proyecto y SHA256SUMS.txt te permite verificar cada archivo. Las compilaciones no están firmadas, así que Windows y macOS pueden mostrar un aviso la primera vez.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="small muted">
+    <span data-t="foot">Licencia MIT · Usa <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> y <a href="https://ffmpeg.org">ffmpeg</a>.</span>
+  </footer>
+</div>
+<script src="/site.js"></script>
+</body>
+</html>
