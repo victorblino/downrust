@@ -7,6 +7,7 @@ use crate::core::ytdlp::{self, DownloadArgs, ErrorKind};
 use crate::core::{format, link};
 use crate::core::{mirror, playlist};
 use crate::demo::{self, Demo};
+use crate::i18n as t;
 use crate::theme::{self, *};
 use crate::ui::icons;
 use crate::ui::playlist as playlist_ui;
@@ -78,6 +79,7 @@ impl App {
         theme::apply(&cc.egui_ctx);
         let settings_path = Settings::default_path().filter(|_| args.demo.is_none());
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
+        t::set(settings.lang.unwrap_or_else(t::Lang::system));
         let (tx, rx) = channel();
         let (probe_tx, probe_rx) = channel();
         let (mirror_tx, mirror_rx) = channel();
@@ -204,7 +206,7 @@ impl App {
 
     fn update_app(&self, r: update::Release) {
         if self.queue.counts().busy() {
-            self.versions.lock().unwrap().update_msg = Some(("Espere os downloads terminarem para atualizar o downrust.".into(), false));
+            self.versions.lock().unwrap().update_msg = Some((t::wait_downloads_to_update().into(), false));
             return;
         }
         let (versions, ctx) = (self.versions.clone(), self.ctx.clone());
@@ -215,7 +217,7 @@ impl App {
             v.app_updating = false;
             match result {
                 Ok(_) => v.restart = true,
-                Err(e) => v.update_msg = Some((format!("Não foi possível atualizar o downrust: {e}"), false)),
+                Err(e) => v.update_msg = Some((t::cant_update_app(e), false)),
             }
             ctx.request_repaint();
         });
@@ -259,7 +261,7 @@ impl App {
         match runner::spawn(self.probe_gen, &self.ytdlp, &playlist::probe_args(&url), self.probe_tx.clone(), move || ctx.request_repaint())
         {
             Ok(pid) => self.probe_pid = Some(pid),
-            Err(e) => d.finish(false, Some(format!("Não foi possível iniciar o yt-dlp ({e})"))),
+            Err(e) => d.finish(false, Some(t::cant_start_ytdlp(e))),
         }
     }
 
@@ -352,7 +354,7 @@ impl App {
                     self.pids.insert(id, pid);
                 }
                 Err(e) => {
-                    self.queue.log_line(id, &format!("ERROR: não foi possível iniciar o yt-dlp ({e})"));
+                    self.queue.log_line(id, &format!("ERROR: {}", t::cant_start_ytdlp(e)));
                     self.queue.finish(id, false);
                 }
             }
@@ -391,7 +393,7 @@ impl App {
         let unsupported = self.queue.get(id).is_some_and(|j| j.status == Status::Failed(ErrorKind::Unsupported) && j.title.is_none());
         if unsupported && let Some(j) = self.queue.remove(id) {
             self.url = j.url;
-            self.url_error = Some("Esse link não é suportado pelo yt-dlp. Veja a lista de sites suportados.".into());
+            self.url_error = Some(t::unsupported_link().into());
         }
     }
 
@@ -480,11 +482,10 @@ impl App {
             if ok {
                 v.outdated = false;
                 v.ytdlp = version.or(v.ytdlp.take());
-                v.update_msg = Some(("yt-dlp atualizado.".into(), true));
+                v.update_msg = Some((t::ytdlp_updated().into(), true));
             } else {
-                let reason =
-                    text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("não foi possível rodar o yt-dlp").trim().to_string();
-                v.update_msg = Some((format!("Não foi possível atualizar: {reason}"), false));
+                let reason = text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(t::cant_run_ytdlp()).trim().to_string();
+                v.update_msg = Some((t::cant_update(reason), false));
             }
             ctx.request_repaint();
         });
@@ -502,21 +503,19 @@ impl App {
         if self.confirm_close {
             let c = self.queue.counts();
             let title = match c.active {
-                1 => "Fechar com 1 download em andamento?".to_string(),
-                n => format!("Fechar com {n} downloads em andamento?"),
+                1 => t::close_one_active().to_string(),
+                n => t::close_n_active(n),
             };
             let choice = crate::ui::dialogs::modal(
                 ctx,
                 "close",
                 480.0,
                 &title,
-                "Continuar baixando",
-                Some(("Fechar e cancelar", true, true)),
+                t::keep_downloading(),
+                Some((t::close_and_cancel(), true, true)),
                 |ui| {
-                    let queued = if c.queued > 0 { format!(" e os {} da fila", c.queued) } else { String::new() };
-                    ui.add(egui::Label::new(muted(format!(
-                    "Os downloads em andamento{queued} serão cancelados. Os arquivos parciais ficam na pasta e são retomados quando você baixar o mesmo link de novo."
-                ))).wrap());
+                    let queued = if c.queued > 0 { t::and_n_queued(c.queued) } else { String::new() };
+                    ui.add(egui::Label::new(muted(t::close_note(queued))).wrap());
                 },
             );
             match choice {
@@ -550,12 +549,12 @@ impl App {
                         .size(TEXT_HEADING)
                         .color(PRIMARY),
                 );
-                let yt = v.ytdlp.as_deref().map_or("yt-dlp não encontrado".to_string(), |s| format!("yt-dlp {s}"));
-                let ff = v.ffmpeg.as_deref().map_or("ffmpeg não encontrado".to_string(), |s| format!("ffmpeg {s}"));
+                let yt = v.ytdlp.as_deref().map_or(t::ytdlp_missing().to_string(), |s| format!("yt-dlp {s}"));
+                let ff = v.ffmpeg.as_deref().map_or(t::ffmpeg_missing().to_string(), |s| format!("ffmpeg {s}"));
                 let (line, color) = if !v.checked {
-                    ("verificando yt-dlp e ffmpeg…".to_string(), INFO)
+                    (t::checking_tools().to_string(), INFO)
                 } else if v.outdated {
-                    (format!("{yt} · atualização disponível · {ff}"), WARN)
+                    (format!("{yt} · {} · {ff}", t::update_available()), WARN)
                 } else if v.ytdlp.is_none() || v.ffmpeg.is_none() {
                     (format!("{yt} · {ff}"), DANGER)
                 } else {
@@ -567,23 +566,23 @@ impl App {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, icons::GEAR, "Configurações", self.settings_ui.open).clicked() {
+                if widgets::icon_button(ui, icons::GEAR, t::settings(), self.settings_ui.open).clicked() {
                     self.settings_ui.open_at(&self.settings, Tab::Basic);
                 }
-                if widgets::ghost(ui, "Abrir pasta").clicked() {
+                if widgets::ghost(ui, t::open_folder()).clicked() {
                     open_path(&self.settings.dest);
                 }
                 if v.updating {
                     widgets::spinner(ui);
-                    ui.label(small("Atualizando yt-dlp…").color(TEXT_MUTED));
-                } else if v.outdated && widgets::button(ui, "Atualizar yt-dlp").clicked() {
+                    ui.label(small(t::updating_ytdlp()).color(TEXT_MUTED));
+                } else if v.outdated && widgets::button(ui, t::update_ytdlp()).clicked() {
                     self.update_ytdlp();
                 }
                 if v.app_updating {
                     widgets::spinner(ui);
-                    ui.label(small("Baixando o downrust novo…").color(TEXT_MUTED));
+                    ui.label(small(t::downloading_new_app()).color(TEXT_MUTED));
                 } else if let Some(r) = v.app_update
-                    && widgets::button(ui, format!("Atualizar para v{}", r.version)).clicked()
+                    && widgets::button(ui, t::update_to(&r.version)).clicked()
                 {
                     self.update_app(r);
                 }
@@ -594,6 +593,7 @@ impl App {
     fn settings_dialog(&mut self, ctx: &egui::Context) {
         let before = self.settings.choice;
         if self.settings_ui.show(ctx, &mut self.settings) {
+            t::set(self.settings.lang.unwrap_or_else(t::Lang::system));
             if self.settings.choice != before {
                 self.choice = self.settings.choice;
             }
@@ -630,12 +630,12 @@ impl App {
             .show_ui(ui, |ui| {
                 ui.set_min_width(260.0);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                widgets::menu_group(ui, "Favoritos");
+                widgets::menu_group(ui, t::favorites());
                 if self.settings.favorites.is_empty() {
                     ui.add_space(2.0);
                     ui.horizontal(|ui| {
                         ui.add_space(8.0);
-                        ui.label(small("Use a estrela ao lado das caixas para fixar a combinação atual.").color(TEXT_MUTED));
+                        ui.label(small(t::favorites_menu_hint()).color(TEXT_MUTED));
                     });
                     ui.add_space(4.0);
                 }
@@ -652,7 +652,7 @@ impl App {
                 widgets::divider(ui);
                 ui.add_space(3.0);
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    for (group, list) in [("Vídeo", &Container::VIDEO[..]), ("Só áudio", &Container::AUDIO[..])] {
+                    for (group, list) in [(t::video(), &Container::VIDEO[..]), (t::audio_only(), &Container::AUDIO[..])] {
                         widgets::menu_group(ui, group);
                         for &c in list {
                             if widgets::menu_item(ui, c == current.container, c.label(), c.note(), None).clicked {
@@ -705,24 +705,18 @@ impl App {
         // Right to left so the URL field takes whatever width is left.
         let size = egui::vec2(ui.available_width(), CONTROL_H);
         ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if widgets::primary(ui, "Baixar", BUTTON_W, true).clicked() {
+            if widgets::primary(ui, t::download(), BUTTON_W, true).clicked() {
                 submit = true;
             }
             let fav = self.settings.favorites.contains(&self.choice);
-            let tip = if fav { "Tirar esta combinação dos favoritos" } else { "Favoritar esta combinação" };
+            let tip = if fav { t::unfavorite() } else { t::favorite() };
             if widgets::star_button(ui, fav, CONTROL_H, tip).clicked() {
                 preset::toggle_favorite(&mut self.settings.favorites, self.choice);
                 self.save_settings();
             }
             self.quality_box(ui, BOX_W);
             self.format_box(ui, BOX_W);
-            let resp = widgets::text_field(
-                ui,
-                &mut self.url,
-                "Cole a URL do vídeo, playlist ou post…",
-                ui.available_width(),
-                self.url_error.is_some(),
-            );
+            let resp = widgets::text_field(ui, &mut self.url, t::url_hint(), ui.available_width(), self.url_error.is_some());
             if resp.changed() {
                 self.url_error = None;
             }
@@ -750,9 +744,9 @@ impl App {
         }
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.label(small("Salvar em").color(TEXT_MUTED));
+            ui.label(small(t::save_to()).color(TEXT_MUTED));
             ui.label(small(self.settings.dest.display().to_string()));
-            if widgets::button_small(ui, "Trocar…").clicked() {
+            if widgets::button_small(ui, t::change_ellipsis()).clicked() {
                 self.pick_folder();
             }
         });
@@ -766,14 +760,19 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             if self.queue.jobs.is_empty() {
-                ui.label(small("Nada na fila").color(TEXT_MUTED));
+                ui.label(small(t::queue_empty()).color(TEXT_MUTED));
                 return;
             }
             if c.active > 0 {
                 widgets::spinner(ui);
             }
-            let mut parts = vec![format!("{} baixando", c.active), format!("{} concluídos", c.done)];
-            for (n, label) in [(c.queued, "na fila"), (c.paused, "pausado"), (c.failed, "erro"), (c.waiting_network, "aguardando rede")] {
+            let mut parts = vec![t::n_downloading(c.active), t::n_done(c.done)];
+            for (n, label) in [
+                (c.queued, t::in_queue()),
+                (c.paused, t::paused_lower()),
+                (c.failed, t::failed_lower()),
+                (c.waiting_network, t::waiting_network_lower()),
+            ] {
                 if n > 0 {
                     parts.push(format!("{n} {label}"));
                 }
@@ -785,7 +784,7 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let left = total.saturating_sub(done);
-                let s = format!("{} · {} restantes", format::speed(self.queue.speed()), format::bytes(left));
+                let s = t::speed_left(format::speed(self.queue.speed()), format::bytes(left));
                 ui.label(small(s).color(TEXT_MUTED));
             });
         });
@@ -798,12 +797,12 @@ impl App {
     fn queue_view(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add_space(GUTTER);
-            ui.label(RichText::new("Fila").family(theme::strong()));
+            ui.label(RichText::new(t::queue()).family(theme::strong()));
             ui.label(small(self.queue.jobs.len().to_string()).color(TEXT_MUTED));
             if self.queue.counts().done > 0 {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(GUTTER - BUTTON_PAD_X);
-                    if widgets::ghost(ui, "Limpar concluídos").clicked() {
+                    if widgets::ghost(ui, t::clear_done()).clicked() {
                         self.queue.clear_finished();
                     }
                 });
@@ -813,9 +812,9 @@ impl App {
             queue_table::header(ui);
             ui.add_space(72.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Nenhum download ainda").family(theme::strong()));
-                ui.label(muted("Cole um link do YouTube, X, Instagram, TikTok ou de outro site suportado pelo yt-dlp."));
-                ui.label(small("Ctrl+V em qualquer lugar da janela cola a URL no campo.").color(TEXT_MUTED));
+                ui.label(RichText::new(t::no_downloads_yet()).family(theme::strong()));
+                ui.label(muted(t::empty_hint()));
+                ui.label(small(t::ctrl_v_hint()).color(TEXT_MUTED));
             });
             return;
         }
@@ -850,7 +849,7 @@ impl eframe::App for App {
         let pad = egui::Margin::symmetric(GUTTER as i8, 0);
         if self.queue.counts().waiting_network > 0 {
             egui::Panel::top("offline").frame(egui::Frame::new()).show_separator_line(false).show(ui, |ui| {
-                if widgets::banner(ui, "Sem conexão. Os downloads continuam quando a rede voltar.", "Tentar agora") {
+                if widgets::banner(ui, t::offline(), t::try_now()) {
                     self.queue.requeue_network();
                 }
             });

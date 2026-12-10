@@ -18,6 +18,7 @@ Paste a link from YouTube, X/Twitter, Instagram, TikTok, Reddit, Twitch, SoundCl
 - Skips files you already have; clear inline errors with the action that fixes them
 - yt-dlp and ffmpeg ship with the app; yt-dlp can update itself from the header
 - downrust checks GitHub for a new release on start and can swap itself for it in place, then restart
+- Interface in English, Spanish or Brazilian Portuguese; it follows the system language until you pick one in Settings
 
 ## Download
 
@@ -67,6 +68,7 @@ src/
   demo.rs        --demo states
   app.rs         app state and wiring
   theme.rs       design tokens mapped to egui
+  i18n.rs        interface language; i18n/table.rs holds every text in en, es and pt-BR
   core/          no UI: presets, settings, queue, yt-dlp args/parsing, playlists, mirrors, process runner, self-update
   ui/            egui pieces: queue table, settings modal, playlist and other dialogs
 tests/           live integration tests (ignored by default)

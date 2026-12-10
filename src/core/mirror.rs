@@ -3,6 +3,7 @@
 
 use super::link;
 use super::settings::Mirrors;
+use crate::i18n as t;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,10 +111,10 @@ const BOT_UA: &str = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discorda
 /// Asks the configured mirror for a direct media link. Blocking; run off the UI thread.
 pub fn resolve(url: &str, mirrors: &Mirrors) -> Result<Media, String> {
     use ureq::ResponseExt;
-    let s = site(url).ok_or("Sem espelho para esse site.")?;
+    let s = site(url).ok_or(t::no_mirror_for_site())?;
     let mirror = domain(mirrors, s).to_string();
     if mirror.is_empty() {
-        return Err("Nenhum espelho configurado.".into());
+        return Err(t::no_mirror_set().into());
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
@@ -128,10 +129,10 @@ pub fn resolve(url: &str, mirrors: &Mirrors) -> Result<Media, String> {
     {
         let mut r = agent.get(&format!("https://api.{mirror}/status/{id}")).call().map_err(|e| e.to_string())?;
         let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
-        return parse_fx_json(&body).ok_or_else(|| format!("{mirror}: nenhum vídeo nesse post"));
+        return parse_fx_json(&body).ok_or_else(|| t::mirror_no_video(&mirror));
     }
 
-    let target = rewrite(url, &mirror).ok_or("Link inválido.")?;
+    let target = rewrite(url, &mirror).ok_or(t::invalid_link())?;
     let mut r = agent.get(&target).call().map_err(|e| format!("{mirror}: {e}"))?;
     if !r.status().is_success() {
         return Err(format!("{mirror}: HTTP {}", r.status().as_u16()));
@@ -141,7 +142,7 @@ pub fn resolve(url: &str, mirrors: &Mirrors) -> Result<Media, String> {
         return Ok(Media { url: r.get_uri().to_string(), title: None });
     }
     let html = r.body_mut().with_config().limit(2 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
-    let media = parse_og_video(&html).ok_or_else(|| format!("{mirror}: nenhum vídeo nesse post"))?;
+    let media = parse_og_video(&html).ok_or_else(|| t::mirror_no_video(&mirror))?;
     Ok(Media { url: media, title: None })
 }
 

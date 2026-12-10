@@ -1,5 +1,6 @@
 //! What to download: a container plus a quality, e.g. "MP4 · 1080p" or "MP3 · 320 kbps".
 
+use crate::i18n as t;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -70,14 +71,14 @@ impl Container {
     pub fn note(self) -> &'static str {
         match self {
             Self::Mp4 => "H.264 + AAC",
-            Self::Mkv => "qualquer codec",
+            Self::Mkv => t::any_codec(),
             Self::Webm => "VP9/AV1 + Opus",
             Self::Mov => "H.264",
-            Self::Mp3 => "compatível",
+            Self::Mp3 => t::compatible(),
             Self::M4a => "AAC",
-            Self::Opus => "menor arquivo",
-            Self::Flac => "sem perda",
-            Self::Wav => "sem compressão",
+            Self::Opus => t::smallest_file(),
+            Self::Flac => t::lossless(),
+            Self::Wav => t::uncompressed(),
             Self::Ogg => "Vorbis",
         }
     }
@@ -101,10 +102,10 @@ impl Codec {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Any => "Qualquer (melhor qualidade)",
-            Self::H264 => "H.264 (abre em qualquer lugar)",
+            Self::Any => t::codec_any(),
+            Self::H264 => t::codec_h264(),
             Self::Vp9 => "VP9",
-            Self::Av1 => "AV1 (menor arquivo)",
+            Self::Av1 => t::codec_av1(),
         }
     }
 
@@ -156,7 +157,7 @@ impl Preset {
 
     /// "MP4 · 1080p", "MP3 · 320 kbps", "M4A · melhor".
     pub fn name(self) -> String {
-        let q = if self.quality.is_none() { "melhor".to_string() } else { self.quality_label() };
+        let q = if self.quality.is_none() { t::best_lower().to_string() } else { self.quality_label() };
         format!("{} · {q}", self.container.label())
     }
 
@@ -197,7 +198,7 @@ impl Default for Preset {
 
 pub fn quality_label(container: Container, quality: Option<u32>) -> String {
     match (container.is_audio(), quality) {
-        (_, None) => "Melhor".into(),
+        (_, None) => t::best().into(),
         (false, Some(h)) => format!("{h}p"),
         (true, Some(k)) => format!("{k} kbps"),
     }
@@ -206,9 +207,9 @@ pub fn quality_label(container: Container, quality: Option<u32>) -> String {
 /// Short hint shown next to a quality in the list.
 pub fn quality_note(container: Container, quality: Option<u32>) -> &'static str {
     match (container.is_audio(), quality) {
-        (false, None) => "até 4320p",
-        (true, None) if container.is_lossless() => "sem perda",
-        (true, None) => "sem reconverter",
+        (false, None) => t::up_to_4320p(),
+        (true, None) if container.is_lossless() => t::lossless(),
+        (true, None) => t::no_reencode(),
         (false, Some(4320)) => "8K",
         (false, Some(2160)) => "4K",
         (false, Some(1440)) => "2K",
@@ -237,11 +238,11 @@ pub enum TemplateError {
 impl std::fmt::Display for TemplateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Empty => f.write_str("O nome do arquivo não pode ficar vazio."),
-            Self::Unclosed => f.write_str("Falta fechar um %(campo)s."),
+            Self::Empty => f.write_str(t::template_empty()),
+            Self::Unclosed => f.write_str(t::template_unclosed()),
             Self::Unknown(k) => match FIELDS.iter().find(|f| close_to(f, k)) {
-                Some(s) => write!(f, "Campo desconhecido: %({k})s. Você quis dizer %({s})s?"),
-                None => write!(f, "Campo desconhecido: %({k})s."),
+                Some(s) => f.write_str(&t::template_unknown_hint(k, s)),
+                None => f.write_str(&t::template_unknown(k)),
             },
         }
     }
