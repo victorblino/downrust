@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/victorblino/downrust/actions/workflows/ci.yml/badge.svg)](https://github.com/victorblino/downrust/actions/workflows/ci.yml)
 
-A fast, native desktop video downloader written in Rust.
+A fast, native desktop video downloader written in Rust. Website: **[downrust.vicli.dev](https://downrust.vicli.dev)**
 
 Paste a link from YouTube, X/Twitter, Instagram, TikTok, Reddit, Twitch, SoundCloud or any of the 1000+ sites supported by [yt-dlp](https://github.com/yt-dlp/yt-dlp), pick a preset, and it lands in your Downloads folder. Under the hood it drives yt-dlp and ffmpeg; on top it's a dense, single-window [egui](https://github.com/emilk/egui) UI inspired by immediate-mode tool UIs.
 
